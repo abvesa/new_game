@@ -1,0 +1,989 @@
+'use strict';
+(function () {
+  const T = G.T, D = G.DIRS8;
+  const UI = G.UI = { st: null, meta: null, aim: null, hover: null, hoverEnt: null, preview: null, pvKey: '', undo: [], auto: null, showMap: false, modal: null, mouse: { x: 0, y: 0 } };
+  const $ = (s) => document.querySelector(s);
+  const esc = G.esc;
+  const META_KEY = 'sigil_meta_v1', RUN_KEY = 'sigil_run_v2';
+
+  // ================================================================ meta
+  UI.defaultMeta = () => ({ shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {} });
+  UI.loadMeta = function () {
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem(META_KEY)); } catch (e) { m = null; }
+    const d = UI.defaultMeta();
+    if (!m) m = d;
+    for (const k in d) if (m[k] == null) m[k] = d[k];
+    for (const k in d.codex) if (!m.codex[k]) m.codex[k] = {};
+    UI.meta = m;
+  };
+  UI.saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(UI.meta)); } catch (e) { /* ignore */ } };
+  UI.saveRun = () => { try { if (UI.st && !UI.st.over) localStorage.setItem(RUN_KEY, JSON.stringify(UI.st)); } catch (e) { /* ignore */ } };
+  UI.clearRun = () => { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } };
+  UI.hasRun = () => { try { return !!localStorage.getItem(RUN_KEY); } catch (e) { return false; } };
+  const unlocked = (id) => UI.meta.unlocked.indexOf(id) >= 0;
+  UI.pool = function () {
+    const p = { cores: G.BASE_POOL.cores.slice(), supports: G.BASE_POOL.supports.slice(), legends: G.BASE_POOL.legends.slice() };
+    for (const u of G.UNLOCKS) if (unlocked(u.id) && p[u.kind]) p[u.kind].push(u.key);
+    return p;
+  };
+  UI.perks = function () { const p = {}; for (const u of G.UNLOCKS) if (u.kind === 'perks' && unlocked(u.id)) p[u.key] = 1; return p; };
+  UI.originOk = (o) => G.BASE_POOL.origins.indexOf(o) >= 0 || unlocked('o_' + o);
+
+  const KIND_NAMES = { biomes: '地域', enemies: '敵人', elites: '精英詞綴', cores: '核心符文', supports: '支援符文', legends: '傳奇', combos: '連鎖反應', mutators: '變異' };
+  const codexSrc = (kind) => ({ biomes: G.BIOMES, enemies: Object.assign({}, G.ENEMIES, G.BOSSES), elites: G.ELITES, cores: G.CORES, supports: G.SUPPORTS, legends: G.LEGENDS, combos: G.COMBOS, mutators: G.MUTATORS })[kind];
+  UI.coreDesc = function (key) {
+    const c = G.CORES[key];
+    return c.desc({ core: key, dmg: c.dmg || 0, range: c.range || 0, push: c.push || 0, dur: c.dur || 0, cd: c.cd, fork: 0 });
+  };
+  UI.onDiscover = function (kind, id) {
+    const cx = UI.meta.codex[kind];
+    if (!cx || cx[id]) return;
+    cx[id] = 1;
+    const gain = kind === 'combos' ? 3 : 1;
+    UI.meta.shards += gain;
+    if (UI.st) UI.st.stats.found = (UI.st.stats.found || 0) + gain;
+    UI.saveMeta();
+    const src = codexSrc(kind)[id];
+    if (!src) return;
+    let desc = src.desc;
+    if (typeof desc === 'function') desc = '';
+    if (kind === 'combos') UI.toast(`<b>新連鎖反應：</b><span class="hl">${esc(src.name)}</span> <span class="gain">+${gain}</span>${desc ? `<div class="sub">${esc(desc)}</div>` : ''}`, 'combo', 5000);
+    else UI.toast(`<span class="dim">發現${KIND_NAMES[kind]}</span> <span class="hl">${esc(src.name)}</span> <span class="gain">+${gain}</span>`, 'mini', 2600);
+  };
+  UI.hint = function (id, html) {
+    if (UI.meta.hints[id]) return;
+    UI.meta.hints[id] = 1; UI.saveMeta();
+    UI.toast(html, 'hint', 9000);
+  };
+
+  // ================================================================ toasts & tooltips
+  UI.toast = function (html, cls, ms) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (cls || '');
+    el.innerHTML = html;
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.classList.add('out'), (ms || 4200));
+    setTimeout(() => el.remove(), (ms || 4200) + 600);
+    const all = $('#toasts').children;
+    if (all.length > 5) all[0].remove();
+  };
+  function showTip(html, x, y) {
+    const tip = $('#tip');
+    if (!html) { tip.style.display = 'none'; return; }
+    tip.innerHTML = html; tip.style.display = 'block';
+    const r = tip.getBoundingClientRect();
+    let tx = x + 16, ty = y + 14;
+    if (tx + r.width > window.innerWidth - 8) tx = x - r.width - 12;
+    if (ty + r.height > window.innerHeight - 8) ty = window.innerHeight - r.height - 8;
+    tip.style.left = Math.max(4, tx) + 'px'; tip.style.top = Math.max(4, ty) + 'px';
+  }
+
+  // ================================================================ descriptions
+  UI.itemHTML = function (it, cmp) {
+    const st = UI.st;
+    if (!it) return '';
+    if (it.kind === 'support') {
+      const s = G.SUPPORTS[it.sup];
+      return `<div class="tt-name" style="color:${s.color}">${esc(s.name)}符文</div><div class="tt-sub">支援符文${s.req ? '・限：' + G.REQ_NAMES[s.req] : '・適用所有技能'}</div><div class="tt-body">${esc(s.desc)}</div><div class="tt-hint">點擊後選擇要鑲嵌的技能石板</div>`;
+    }
+    if (it.kind === 'tablet') {
+      const c = G.CORES[it.core], s = G.buildSkill(st, it);
+      const socks = it.sockets.map((sp) => sp ? `<span style="color:${G.SUPPORTS[sp].color}">◆ ${G.SUPPORTS[sp].name}</span>${G.supValid(sp, it.core) ? '' : ' <span class="bad">（此技能無效）</span>'}` : '<span class="dim">◇ 空插槽</span>').join('<br>');
+      return `<div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}技能石板・${c.target === 'dir' ? '方向' : c.target === 'tile' ? '指定格子' : '自身'}</div>` +
+        `<div class="tt-body">${esc(c.desc(s))}</div><div class="tt-stats">冷卻 ${s.cd} 回合${s.range && c.target !== 'self' ? `・射程 ${s.range}` : ''}${it.cdLeft ? `・<span class="warn">剩餘冷卻 ${it.cdLeft}</span>` : ''}</div><div class="tt-socks">${socks}</div>`;
+    }
+    const L = it.leg ? G.LEGENDS[it.leg] : null;
+    let base = '';
+    if (it.kind === 'weapon') base = (G.WEAPONS[it.base] || G.FIST).desc;
+    else if (it.kind === 'armor') base = `最大生命 +${G.ARMORS[it.base].hp}`;
+    let h = `<div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}${G.SLOT_NAMES[it.kind]}${it.rarity >= 2 || it.leg ? '・' + G.baseName(it) : ''}</div>`;
+    if (base) h += `<div class="tt-base">${esc(base)}</div>`;
+    if (L) h += `<div class="tt-leg">${esc(L.desc)}</div>`;
+    if (it.affixes.length) h += '<div class="tt-aff">' + it.affixes.map((a) => '・' + esc(G.AFFIXES[a.k].t(a.v))).join('<br>') + '</div>';
+    if (cmp) h += `<div class="tt-cmp"><div class="tt-sub">目前裝備：</div>${UI.itemHTML(cmp)}</div>`;
+    return h;
+  };
+  UI.entHTML = function (e) {
+    const st = UI.st, d = G.edef(e);
+    if (e.kind === 'player') {
+      return `<div class="tt-name" style="color:#f0c060">你（${esc(G.ORIGINS[st.origin].name)}）</div><div>生命 ${e.hp}/${e.mhp}${e.block ? `・格擋 ${e.block}` : ''}</div>${statusLine(e)}`;
+    }
+    if (e.kind === 'ally') return `<div class="tt-name" style="color:${d.color}">${esc(d.name)}</div><div>生命 ${e.hp}/${e.mhp}${e.timer ? `・剩餘 ${e.timer} 回合` : ''}</div>${statusLine(e)}<div class="tt-body">${esc(d.desc)}</div>`;
+    if (e.kind === 'obj') return `<div class="tt-name" style="color:${d.color}">${esc(e.type === 'event' && G.EVENTS[e.event] ? G.EVENTS[e.event].title : d.name)}</div><div class="tt-body">${esc(d.desc)}</div>`;
+    let h = `<div class="tt-name" style="color:${e.elite.length ? '#f2d256' : d.color}">${esc(G.ename(e))}</div><div>生命 ${e.hp}/${e.mhp}${e.block ? `・護盾 ${e.block}` : ''}${d.dmg ? `・攻擊 ${G.eDmg(st, e, d.dmg)}` : ''}</div>`;
+    h += `<div class="tt-intent">意圖：${esc(G.intentText(st, e))}</div>`;
+    h += statusLine(e);
+    h += `<div class="tt-body">${esc(d.desc)}</div>`;
+    if (e.elite.length) h += '<div class="tt-aff">' + e.elite.map((a) => `<b>${G.ELITES[a].name}</b>：${esc(G.ELITES[a].desc)}`).join('<br>') + '</div>';
+    if (d.shield) h += `<div class="warn">盾牌朝向：${G.DIRNAMES[e.face]}（從這個方向與兩側斜角來的直接傷害無效）</div>`;
+    if (d.flying) h += '<div class="dim">飛行：不受深淵、熔岩與地面陷阱影響</div>';
+    if (d.heavy) h += '<div class="dim">沉重：被推動距離 -1</div>';
+    if (G.immovable(st, e)) h += '<div class="dim">無法被推動</div>';
+    return h;
+  };
+  function statusLine(e) {
+    const s = [];
+    if (e.burn) s.push(`<span style="color:#ff9a40">燃燒 ${e.burn}</span>`);
+    if (e.frz) s.push(`<span style="color:#8ae0ff">冰凍 ${e.frz}</span>`);
+    if (e.mark) s.push('<span style="color:#ff8080">標記</span>');
+    if (e.root) s.push('<span style="color:#d0c0a0">定身</span>');
+    if (e.poison) s.push(`<span style="color:#a8e848">劇毒 ${e.poison}</span>`);
+    if (e.bleed) s.push(`<span style="color:#ff5a5a">流血 ${e.bleed}</span>`);
+    if (e.daze) s.push('<span style="color:#f0e0a0">震暈</span>');
+    if (e.charm > 0) s.push(`<span style="color:#ff90d0">被蠱惑 ${e.charm}</span>`);
+    if (e.statue) s.push('<span style="color:#c0c0c8">石像（無敵）</span>');
+    if (e.phased) s.push('<span style="color:#c0a0ff">虛化（無敵）</span>');
+    if (e.frostImm > 0) s.push('<span style="color:#6090b0">寒霜抗性</span>');
+    return s.length ? `<div>${s.join('・')}</div>` : '';
+  }
+  UI.tileHTML = function (x, y) {
+    const st = UI.st, t = G.tile(st, x, y), td = G.TERR[t];
+    let h = `<div class="tt-name">${esc(td.name)}</div>${td.desc ? `<div class="tt-body">${esc(td.desc)}</div>` : ''}`;
+    const cl = G.cloudAt(st, x, y);
+    if (cl) h += `<div class="tt-cmp"><div class="tt-name">${G.CLOUDS[cl].name}</div><div class="tt-body">${esc(G.CLOUDS[cl].desc)}</div></div>`;
+    const tr = st.traps.find((r) => r.x === x && r.y === y);
+    if (tr) h += `<div class="tt-cmp"><div class="tt-name" style="color:#80c0ff">你的符文陷阱</div><div class="tt-body">敵人踏上時觸發。</div></div>`;
+    if (t === G.T.VENT) h += `<div class="dim">風向：${G.DIRNAMES[st.map.tm[y * st.map.w + x] & 7]}</div>`;
+    const gi = st.ground.filter((g) => g.x === x && g.y === y);
+    for (const g of gi) h += `<div class="tt-cmp">${UI.itemHTML(g.item)}</div>`;
+    return h;
+  };
+  UI.effectsHTML = function () {
+    const st = UI.st, m = st.mods, raw = st.rawMods || {};
+    const rows = [];
+    for (const k in m) {
+      if (k.indexOf('leg_') === 0 || !m[k]) continue;
+      const f = G.AFFIXES[k] ? G.AFFIXES[k].t : G.EXTRA_MODS[k];
+      if (!f) continue;
+      const capped = G.CAPS[k] != null && (raw[k] || 0) >= G.CAPS[k];
+      rows.push(`・${esc(f(m[k]))}${capped ? ` <span class="warn">（已達上限${(raw[k] || 0) > G.CAPS[k] ? '，溢出 ' + ((raw[k] || 0) - G.CAPS[k]) : ''}）</span>` : ''}`);
+    }
+    const legs = Object.keys(m).filter((k) => k.indexOf('leg_') === 0).map((k) => `<div class="tt-leg"><b>${G.LEGENDS[k.slice(4)].name}</b>：${esc(G.LEGENDS[k.slice(4)].desc)}</div>`);
+    return `<div class="tt-name">目前的效果</div><div class="tt-sub">來自裝備與祝福的總和。每種效果都有上限——成長來自組合，而不是堆疊數值。</div>${rows.length ? '<div class="tt-aff">' + rows.join('<br>') + '</div>' : '<div class="dim">尚無</div>'}${legs.join('')}`;
+  };
+  UI.tipFor = function (key) {
+    const st = UI.st;
+    const [k, a, b] = key.split(':');
+    if (k === 'skill') { const t = st.inv.skills[+a]; return t ? UI.itemHTML(t) + '<div class="tt-hint">左鍵：施放・右鍵：卸下到背包</div>' : '<div class="dim">空的技能槽。從背包放入技能石板。</div>'; }
+    if (k === 'sock') { const t = st.inv.skills[+a]; const s = t && t.sockets[+b]; return s ? `<div class="tt-name" style="color:${G.SUPPORTS[s].color}">${G.SUPPORTS[s].name}</div><div class="tt-body">${esc(G.SUPPORTS[s].desc)}</div>${G.supValid(s, t.core) ? '' : '<div class="bad">此技能無法使用這個支援符文</div>'}<div class="tt-hint">點擊取下到背包</div>` : '<div class="dim">空插槽：從背包點擊支援符文來鑲嵌。</div>'; }
+    if (k === 'gear') { const it = st.inv.gear[a]; return it ? UI.itemHTML(it) + '<div class="tt-hint">點擊卸下</div>' : `<div class="dim">${G.SLOT_NAMES[a]}：空</div>`; }
+    if (k === 'bag') {
+      const it = st.inv.bag[+a]; if (!it) return '';
+      let cmp = null;
+      if (it.kind === 'ring') cmp = st.inv.gear.ring1;
+      else if (G.GEAR_SLOTS.indexOf(it.kind) >= 0) cmp = st.inv.gear[it.kind];
+      return UI.itemHTML(it, cmp) + `<div class="tt-hint">點擊查看選項・分解可得 ${G.salvageValue(it)} 金</div>`;
+    }
+    if (k === 'boon') { const B = G.BOONS[a]; return `<div class="tt-name" style="color:#9ae4ff">${B.name}</div><div class="tt-body">${esc(B.desc)}</div>`; }
+    if (k === 'mut') { const M = G.MUTATORS[a]; return `<div class="tt-name" style="color:#ff8080">${M.name}</div><div class="tt-body">${esc(M.desc)}</div>`; }
+    if (k === 'rew') { const Rw = G.REWARDS[a]; return `<div class="tt-name" style="color:#f2d256">${Rw.name}</div><div class="tt-body">${esc(Rw.desc)}</div>`; }
+    if (k === 'stock') { const o = st.ents.find((e) => e.id === +a); const s = o && o.stock[+b]; return s ? UI.itemHTML(s.item) : ''; }
+    if (k === 'effects') return UI.effectsHTML();
+    if (k === 'txt') return `<div class="tt-body">${esc(decodeURIComponent(a))}</div>`;
+    return '';
+  };
+
+  // ================================================================ sidebar & hud
+  UI.renderSide = function () {
+    const st = UI.st; if (!st) return;
+    const P = G.P(st);
+    const need = Math.max(2, 4 - G.mod(st, 'flaskKills'));
+    const pct = Math.max(0, P.hp / P.mhp * 100);
+    let h = `<div class="sec top">
+      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><span class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層</span></div>
+      <div class="bar hp"><div class="fill" style="width:${pct}%"></div><span>生命 ${P.hp} / ${P.mhp}</span></div>
+      <div class="chips">
+        <span class="chip blk" data-tip="txt:${encodeURIComponent('格擋：在敵人行動時抵擋傷害，你的下回合開始時歸零。')}">格擋 ${P.block}</span>
+        <span class="chip flask" data-tip="txt:${encodeURIComponent(`血瓶（F）：回復 ${6 + G.mod(st, 'flaskHeal')} 生命並熄滅燃燒。每擊殺 ${need} 名敵人充能一次。`)}">血瓶 ${st.flask.charges}/${st.flask.max} <small>${st.flask.prog}/${need}</small></span>
+        <span class="chip undo" data-tip="txt:${encodeURIComponent('回溯（R）：倒轉回上一回合。每層有限次數。')}">回溯 ${st.undo}</span>
+        <span class="chip gold">金幣 ${st.gold}</span>
+        <span class="chip fx" data-tip="effects">效果</span>
+      </div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
+    </div>`;
+    h += '<div class="sec"><h4>技能 <small>按 1–4 瞄準，再點擊施放</small></h4>';
+    st.inv.skills.forEach((t, i) => {
+      if (!t) { h += `<div class="skill empty" data-tip="skill:${i}"><span class="key">${i + 1}</span><span class="nm dim">（空）</span></div>`; return; }
+      const c = G.CORES[t.core];
+      const aim = UI.aim && UI.aim.slot === i;
+      const cc = G.canCast(st, i);
+      h += `<div class="skill ${cc.ok ? 'ready' : 'cd'} ${aim ? 'aim' : ''}" data-act="skill" data-i="${i}" data-tip="skill:${i}">
+        <span class="key">${i + 1}</span><span class="nm" style="color:${G.RCOL[t.rarity]}">${esc(c.name)}</span>
+        <span class="socks">${t.sockets.map((s, j) => `<span class="sock ${s ? '' : 'empty'} ${s && !G.supValid(s, t.core) ? 'bad' : ''}" ${s ? `style="background:${G.SUPPORTS[s].color}"` : ''} data-act="sock" data-i="${i}" data-j="${j}" data-tip="sock:${i}:${j}">${s ? esc(G.SUPPORTS[s].name[0]) : ''}</span>`).join('')}</span>
+        <span class="cdv">${t.cdLeft ? t.cdLeft : '✓'}</span></div>`;
+    });
+    h += '</div><div class="sec"><h4>裝備</h4><div class="gear">';
+    for (const s of G.GEAR_SLOTS) {
+      const it = st.inv.gear[s];
+      h += `<div class="slot ${it ? '' : 'empty'}" data-act="gear" data-s="${s}" data-tip="gear:${s}" ${it ? `style="border-color:${G.RCOL[it.rarity]}"` : ''}><small>${G.SLOT_NAMES[s]}</small><span style="color:${it ? G.RCOL[it.rarity] : '#555'}">${it ? esc(it.name) : '—'}</span></div>`;
+    }
+    h += '</div></div>';
+    const used = st.inv.bag.filter(Boolean).length;
+    h += `<div class="sec"><h4>背包 <small>${used}/12</small></h4><div class="bag">`;
+    st.inv.bag.forEach((it, i) => {
+      if (!it) { h += '<div class="cell empty"></div>'; return; }
+      const c = G.itemColor(it);
+      const ic = it.kind === 'support' ? '◆' : it.kind === 'tablet' ? '▤' : it.kind === 'weapon' ? '⚔' : it.kind === 'armor' ? '⛨' : it.kind === 'ring' ? '○' : '◎';
+      h += `<div class="cell" data-act="bag" data-i="${i}" data-tip="bag:${i}" style="border-color:${c}"><span class="ic" style="color:${c}">${ic}</span><span class="cn" style="color:${c}">${esc(it.name)}</span></div>`;
+    });
+    h += '</div></div>';
+    if (st.boons.length) h += `<div class="sec"><h4>祝福</h4><div class="boons">${st.boons.map((b) => `<span class="boon" data-tip="boon:${b}">${G.BOONS[b].name}</span>`).join('')}</div></div>`;
+    h += '<div class="sec log" id="log">' + st.log.slice(-40).map((l) => `<div class="l ${l.c}">${esc(l.m)}</div>`).join('') + '</div>';
+    const side = $('#side');
+    side.innerHTML = h;
+    const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+    UI.renderHud();
+  };
+  UI.renderHud = function () {
+    const st = UI.st; if (!st) return;
+    const awake = st.ents.filter((e) => e.kind === 'enemy' && e.awake && !e.dead && G.lastVis && G.lastVis[e.y * st.map.w + e.x]).length;
+    let h = `<span class="hd">第 ${st.depth} 層</span><span class="hb b-${st.biome}" data-tip="txt:${encodeURIComponent(G.BIOMES[st.biome].desc)}">${G.BIOMES[st.biome].name}</span><span class="ht">回合 ${st.turn}</span>`;
+    const allies = st.ents.filter((e) => e.kind === 'ally' && !e.dead).length;
+    if (allies) h += `<span class="hal">盟友・${allies}</span>`;
+    if (st.reward && G.REWARDS[st.reward]) h += `<span class="hrew" data-tip="rew:${st.reward}">${G.REWARDS[st.reward].name}</span>`;
+    for (const m of st.mutators) h += `<span class="hmut" data-tip="mut:${m}">${G.MUTATORS[m].name}</span>`;
+    if (awake) h += `<span class="hen">交戰中・${awake}</span>`;
+    $('#hud').innerHTML = h;
+    const ab = $('#aimbar');
+    if (UI.aim) {
+      const c = G.CORES[UI.aim.core];
+      ab.innerHTML = `<b>【${esc(c.name)}】</b> ${c.target === 'dir' ? '滑鼠指向或按方向鍵選擇方向' : c.target === 'tile' ? '滑鼠指向或方向鍵移動游標選擇目標' : '確認施放'}，<b>點擊 / Enter</b> 施放，<b>Esc / 右鍵</b> 取消`;
+      ab.style.display = 'block';
+    } else {
+      ab.innerHTML = '移動 WASD/方向鍵（QEZC 斜向）・撞擊敵人＝攻擊・空白鍵 等待・1–4 技能・F 血瓶・R 回溯・X 自動探索・M 地圖・? 說明';
+      ab.style.display = 'block';
+    }
+  };
+
+  // ================================================================ actions
+  UI.inCombat = function () {
+    const st = UI.st, P = G.P(st), vis = G.lastVis;
+    return st.ents.some((e) => e.kind === 'enemy' && !e.dead && e.awake && G.cheb(e.x, e.y, P.x, P.y) <= 10 && vis && vis[e.y * st.map.w + e.x]);
+  };
+  UI.doAct = function (a) {
+    const st = UI.st;
+    if (!st || st.over || UI.modal) return { used: false };
+    const snap = G.clone(st);
+    const res = G.act(st, a);
+    if (res.used) { UI.undo.push(snap); if (UI.undo.length > 40) UI.undo.shift(); }
+    UI.after(res);
+    return res;
+  };
+  UI.after = function (res) {
+    const st = UI.st;
+    UI.preview = null; UI.pvKey = '';
+    if (UI.aim) UI.cancelAim(true);
+    if (res && res.interact) UI.interact(res.interact);
+    if (st.over) { UI.renderSide(); setTimeout(UI.onDeath, 900); return; }
+    if (st.fell) {
+      const opts = G.genDescent(st);
+      UI.descend(opts[G.ri(st, 0, opts.length - 1)]);
+      UI.toast('你跌落到了下一層！', 'bad');
+      return;
+    }
+    if (st.victory && !st.victoryShown) { st.victoryShown = true; setTimeout(UI.openVictory, 700); }
+    else if (res && res.used && st.onStairs) UI.openDescent();
+    if (st.ents.some((e) => e.kind === 'enemy' && e.intent && G.lastVis && G.lastVis[e.y * st.map.w + e.x])) {
+      UI.hint('intent', '<b>敵人意圖</b>：紅色格子是敵人「下一回合」會攻擊的位置，數字是傷害。<br>移開、把它推走、冰凍它，或讓它的攻擊打到別的敵人。');
+    }
+    const P = G.P(st);
+    if (P.hp * 2 < P.mhp) UI.hint('lowhp', '<b>生命偏低</b>：按 <b>F</b> 喝血瓶（擊殺敵人會重新充能），或按 <b>R</b> 回溯上一回合重新思考。');
+    if (res && res.used && st.onStairs) UI.hint('stairs', '<b>下行階梯</b>：每條道路帶有不同的獎勵與變異。變異越多越危險，但戰利品越好。');
+    if (st.inv.bag.some((it) => it && it.kind === 'support')) UI.hint('support', '<b>支援符文</b>：點擊背包中的符文，把它鑲嵌到技能石板的插槽裡。同一顆符文在不同技能上效果完全不同。');
+    UI.saveRun();
+    UI.renderSide();
+  };
+  UI.invOp = function (fn) {
+    const st = UI.st;
+    if (!st || st.over) return;
+    const combat = UI.inCombat();
+    const snap = G.clone(st);
+    if (!fn()) { UI.renderSide(); return; }
+    if (combat) {
+      UI.undo.push(snap);
+      G.log(st, '戰鬥中更換裝備花費了一回合。', 'warn');
+      G.act(st, { t: 'pass' });
+      UI.after({ used: true });
+    } else { UI.saveRun(); UI.renderSide(); }
+  };
+  UI.doUndo = function () {
+    const st = UI.st;
+    if (!st || st.over || UI.modal) return;
+    if (st.mutators.indexOf('cursed') >= 0) { UI.toast('詛咒：這一層無法回溯。', 'bad'); return; }
+    if (st.undo <= 0) { UI.toast('這一層的回溯次數已經用完了。', 'bad'); return; }
+    if (!UI.undo.length) { UI.toast('沒有可以回溯的回合。'); return; }
+    const prev = UI.undo.pop();
+    prev.undo = st.undo - 1;
+    prev.log = st.log.slice();
+    G.log(prev, '時光倒流……', 'event');
+    UI.st = prev;
+    G.updateAwake(prev);
+    G.FX.length = 0;
+    UI.aim = null; UI.preview = null; UI.pvKey = '';
+    UI.saveRun(); UI.renderSide();
+  };
+  UI.descend = function (opt) {
+    const st = UI.st;
+    G.descend(st, opt);
+    UI.undo = [];
+    UI.closeModal();
+    R().snap(st);
+    UI.saveRun(); UI.renderSide();
+    if (G.isBossDepth(st.depth)) UI.toast(`<b>首領層</b>：${esc(G.BOSSES[G.bossTypeFor(st.depth)].name)}在等待著你。`, 'bad', 5000);
+    if (st.depth > (UI.meta.best.depth || 0)) { UI.meta.best.depth = st.depth; UI.saveMeta(); }
+  };
+  const R = () => G.R;
+
+  // ================================================================ aiming & preview
+  UI.startAim = function (slot) {
+    const st = UI.st;
+    if (!st || st.over || UI.modal) return;
+    if (UI.aim && UI.aim.slot === slot) { UI.confirmAim(); return; }
+    const cc = G.canCast(st, slot);
+    if (!cc.ok) { UI.toast(esc(cc.why)); return; }
+    UI.stopAuto();
+    const tab = st.inv.skills[slot], s = G.buildSkill(st, tab), core = G.CORES[tab.core];
+    const P = G.P(st);
+    const A = UI.aim = { slot, s, core: tab.core, dirMode: core.target === 'dir', self: core.target === 'self', targets: core.target === 'tile' ? G.tileTargets(st, s) : null, dir: null, tx: null, ty: null };
+    const vis = G.lastVis;
+    const enemies = st.ents.filter((e) => e.kind === 'enemy' && !e.dead && vis && vis[e.y * st.map.w + e.x]).sort((a, b) => G.cheb(a.x, a.y, P.x, P.y) - G.cheb(b.x, b.y, P.x, P.y));
+    if (A.dirMode) {
+      if (UI.hover && (UI.hover.x !== P.x || UI.hover.y !== P.y)) A.dir = G.snapDir(UI.hover.x - P.x, UI.hover.y - P.y);
+      else if (enemies[0]) A.dir = G.snapDir(enemies[0].x - P.x, enemies[0].y - P.y);
+    } else if (!A.self) {
+      const cand = enemies.find((e) => G.validTarget(st, s, { x: e.x, y: e.y }));
+      if (cand) { A.tx = cand.x; A.ty = cand.y; } else if (A.targets.length) { A.tx = A.targets[0][0]; A.ty = A.targets[0][1]; }
+      if (!A.targets.length) { UI.toast('沒有可用的目標。'); UI.aim = null; return; }
+    }
+    UI.updateAimPreview();
+    UI.renderSide();
+  };
+  UI.cancelAim = function (silent) { UI.aim = null; UI.preview = null; UI.pvKey = ''; if (!silent) UI.renderSide(); };
+  UI.aimTarget = function () {
+    const A = UI.aim; if (!A) return null;
+    if (A.self) return {};
+    if (A.dirMode) return A.dir != null && A.dir >= 0 ? { dir: A.dir } : null;
+    return A.tx != null ? { x: A.tx, y: A.ty } : null;
+  };
+  UI.updateAimPreview = function () {
+    const A = UI.aim; if (!A) return;
+    const tg = UI.aimTarget();
+    const key = 'aim' + A.slot + JSON.stringify(tg);
+    if (key === UI.pvKey) return;
+    UI.pvKey = key;
+    if (!tg || !G.validTarget(UI.st, A.s, tg)) { UI.preview = null; return; }
+    UI.preview = UI.computePreview({ t: 'skill', slot: A.slot, tg });
+  };
+  UI.confirmAim = function () {
+    const A = UI.aim; if (!A) return;
+    const tg = UI.aimTarget();
+    if (!tg || !G.validTarget(UI.st, A.s, tg)) { UI.toast('無效的目標。'); return; }
+    const slot = A.slot;
+    UI.aim = null;
+    UI.doAct({ t: 'skill', slot, tg });
+  };
+  UI.computePreview = function (action) {
+    const st = UI.st;
+    const c = G.clone(st);
+    const hits = [];
+    G.PREVIEW = hits;
+    try {
+      if (action.t === 'skill') G.castSkill(c, action.slot, action.tg);
+      else if (action.t === 'melee') G.melee(c, action.dir);
+    } catch (err) { console.error(err); } finally { G.PREVIEW = null; }
+    const diff = [];
+    for (const e of st.ents) {
+      if (e.dead) continue;
+      const ce = c.ents.find((x) => x.id === e.id);
+      if (!ce) { diff.push({ id: e.id, x: e.x, y: e.y, dead: true }); continue; }
+      const dmg = Math.max(0, e.hp - ce.hp);
+      const moved = ce.x !== e.x || ce.y !== e.y;
+      let status = '';
+      if (!e.frz && ce.frz && !ce.dead) status += '凍';
+      if (!e.burn && ce.burn && !ce.dead) status += '燃';
+      if (!e.mark && ce.mark && !ce.dead) status += '標';
+      if (e.kind === 'player' && !moved && !dmg) continue;
+      if (dmg > 0 || ce.dead || moved || status) diff.push({ id: e.id, x: e.x, y: e.y, nx: ce.x, ny: ce.y, dmg, dead: !!ce.dead, moved, status, isPlayer: e.kind === 'player' });
+    }
+    return { hits, diff, player: { x: c.ents[0].x, y: c.ents[0].y } };
+  };
+
+  // ================================================================ auto travel / explore
+  function passFor(st, x, y, goal) {
+    const P = G.P(st);
+    if (!st.map.seen[y * st.map.w + x]) return false;
+    if (!G.walkable(st, x, y, P)) return false;
+    const t = G.tile(st, x, y);
+    if (!goal && (t === T.FIRE || t === T.WEB || t === T.STAIRS)) return false;
+    const o = G.entAt(st, x, y);
+    if (o && o !== P && !goal) return false;
+    return true;
+  }
+  function bfsPath(st, goalFn, exactGoal) {
+    const P = G.P(st), w = st.map.w, h = st.map.h;
+    const prev = new Int32Array(w * h).fill(-1);
+    const start = P.y * w + P.x;
+    prev[start] = start;
+    const q = [start];
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi], x = i % w, y = (i / w) | 0;
+      if (i !== start && goalFn(x, y)) {
+        const path = []; let c = i;
+        while (c !== start) { path.push(c); c = prev[c]; }
+        return path.reverse().map((k) => [k % w, (k / w) | 0]);
+      }
+      for (const [dx, dy] of D) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const k = ny * w + nx;
+        if (prev[k] >= 0) continue;
+        const isGoal = exactGoal && exactGoal[0] === nx && exactGoal[1] === ny;
+        if (!passFor(st, nx, ny, isGoal)) continue;
+        prev[k] = i; q.push(k);
+      }
+    }
+    return null;
+  }
+  function danger(st) {
+    const P = G.P(st), vis = G.lastVis;
+    return st.ents.some((e) => e.kind === 'enemy' && !e.dead && vis && vis[e.y * st.map.w + e.x] && (e.awake || G.cheb(e.x, e.y, P.x, P.y) <= 6));
+  }
+  UI.stopAuto = function () { if (UI.auto) { clearTimeout(UI.auto.timer); UI.auto = null; } };
+  UI.startTravel = function (tx, ty) {
+    const st = UI.st;
+    if (danger(st)) { UI.toast('附近有敵人，無法自動移動。'); return; }
+    const path = bfsPath(st, (x, y) => x === tx && y === ty, [tx, ty]);
+    if (!path) return;
+    UI.auto = { kind: 'travel', path, i: 0, hp: G.P(st).hp };
+    UI.autoTick();
+  };
+  UI.startExplore = function () {
+    const st = UI.st;
+    if (danger(st)) { UI.toast('附近有敵人，無法自動探索。'); return; }
+    UI.auto = { kind: 'explore', hp: G.P(st).hp };
+    UI.autoTick();
+  };
+  UI.autoTick = function () {
+    const A = UI.auto, st = UI.st;
+    if (!A || !st || st.over || UI.modal) { UI.stopAuto(); return; }
+    const P = G.P(st);
+    if (P.hp < A.hp || (A.started && danger(st))) { UI.stopAuto(); UI.toast('發現敵人！'); return; }
+    A.started = true;
+    let step = null;
+    if (A.kind === 'travel') {
+      step = A.path[A.i++];
+      if (!step) { UI.stopAuto(); return; }
+    } else {
+      const m = st.map, w = m.w;
+      const path = bfsPath(st, (x, y) => {
+        if (st.ground.some((g) => g.x === x && g.y === y) && G.bagFree(st) >= 0) return true;
+        for (const [dx, dy] of D) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < m.h && !m.seen[ny * w + nx] && !G.opaqueT(G.tile(st, x, y))) return true; }
+        return false;
+      });
+      if (!path) {
+        UI.stopAuto();
+        const si = st.map.t.findIndex((t, i) => t === T.STAIRS && st.map.seen[i]);
+        UI.toast(si >= 0 ? '這一層已經探索完畢。點擊階梯即可前往。' : '這一層已經探索完畢。');
+        return;
+      }
+      step = path[0];
+    }
+    const dir = G.dirOf(step[0] - P.x, step[1] - P.y);
+    if (dir < 0 || G.cheb(step[0], step[1], P.x, P.y) !== 1) { UI.stopAuto(); return; }
+    const res = UI.doAct({ t: 'move', dir });
+    if (!res.used || UI.modal) { UI.stopAuto(); return; }
+    if (UI.auto) UI.auto.timer = setTimeout(UI.autoTick, 55);
+  };
+
+  // ================================================================ interactions & modals
+  UI.openModal = function (html, handler, opts) {
+    UI.stopAuto();
+    UI.modal = { handler, closable: !opts || opts.closable !== false };
+    const m = $('#modal');
+    m.innerHTML = `<div class="mbox ${opts && opts.wide ? 'wide' : ''}">${html}</div>`;
+    m.classList.remove('hidden');
+    showTip(null);
+  };
+  UI.closeModal = function () {
+    UI.modal = null;
+    $('#modal').classList.add('hidden');
+    $('#modal').innerHTML = '';
+    showTip(null);
+  };
+  UI.interact = function (id) {
+    const st = UI.st, o = st.ents.find((e) => e.id === id);
+    if (!o) return;
+    const d = G.edef(o);
+    if (d.interact === 'chest') { G.openChest(st, o); UI.saveRun(); UI.renderSide(); return; }
+    if (d.interact === 'shrine') return UI.openShrine(o);
+    if (d.interact === 'merchant') return UI.openMerchant(o);
+    if (d.interact === 'event') return UI.openEvent(o);
+    if (G.useObject(st, o)) { UI.saveRun(); UI.renderSide(); }
+  };
+  UI.openDescent = function () {
+    const st = UI.st;
+    const opts = G.genDescent(st);
+    const next = st.depth + 1;
+    let h = `<h2>通往深處的道路</h2><p class="sub">選擇第 ${next} 層的道路。變異越多，戰利品越好——也越危險。</p><div class="cards">`;
+    opts.forEach((o, i) => {
+      const bonus = o.mut.length + Math.floor(next / 4);
+      h += `<div class="card ${o.boss ? 'boss' : ''}" data-act="pick" data-i="${i}">
+        <div class="biome b-${o.biome}">${G.BIOMES[o.biome].name}</div><div class="bdesc">${esc(G.BIOMES[o.biome].desc)}</div>
+        <div class="reward">${G.REWARDS[o.reward].name}</div><div class="rdesc">${esc(G.REWARDS[o.reward].desc)}</div>
+        <div class="muts">${o.mut.length ? o.mut.map((m) => `<div class="mut"><b>${G.MUTATORS[m].name}</b>　${esc(G.MUTATORS[m].desc)}</div>`).join('') : '<div class="calm">無變異</div>'}</div>
+        <div class="bonus">戰利品品質 +${bonus}</div></div>`;
+    });
+    h += '</div><div class="btns"><button data-act="close">留在這一層</button></div>';
+    UI.openModal(h, (act, el) => { if (act === 'pick') UI.descend(opts[+el.dataset.i]); }, { wide: true });
+  };
+  UI.openShrine = function (o) {
+    let h = '<h2>祝福神龕</h2><p class="sub">選擇一項祝福。它會伴隨你直到這趟冒險結束。</p><div class="cards">';
+    o.choices.forEach((b, i) => { h += `<div class="card" data-act="boon" data-i="${i}"><div class="reward" style="color:#9ae4ff">${G.BOONS[b].name}</div><div class="rdesc">${esc(G.BOONS[b].desc)}</div></div>`; });
+    h += '</div><div class="btns"><button data-act="close">稍後再說</button></div>';
+    UI.openModal(h, (act, el) => {
+      if (act === 'boon') { G.takeBoon(UI.st, o, o.choices[+el.dataset.i]); UI.closeModal(); UI.saveRun(); UI.renderSide(); }
+    }, { wide: true });
+  };
+  UI.openMerchant = function (o) {
+    const st = UI.st;
+    const render = () => {
+      let h = `<h2>流浪商人</h2><p class="sub">「深淵裡什麼都能買到……只要你付得起。」　你有 <b class="gold">${st.gold}</b> 金幣・背包空位 ${st.inv.bag.filter((x) => !x).length}</p><div class="shop">`;
+      o.stock.forEach((s, i) => {
+        h += `<div class="sitem ${s.sold ? 'sold' : ''}" data-tip="stock:${o.id}:${i}"><span style="color:${G.itemColor(s.item)}">${esc(s.item.name)}</span><small>${G.SLOT_NAMES[s.item.kind]}</small><button data-act="buy" data-i="${i}" ${s.sold || st.gold < s.price || G.bagFree(st) < 0 ? 'disabled' : ''}>${s.sold ? '已售出' : s.price + ' 金'}</button></div>`;
+      });
+      h += '</div><h3>服務</h3><div class="shop">';
+      const svc = UI.services(o);
+      svc.forEach((s, i) => { h += `<div class="sitem"><span>${esc(s.t)}</span><button data-act="svc" data-i="${i}" ${st.gold < s.p || s.ok === false ? 'disabled' : ''}>${s.p} 金</button></div>`; });
+      h += '</div><p class="dim">提示：在背包點擊物品可以「分解」換取金幣。</p><div class="btns"><button data-act="close">離開</button></div>';
+      return h;
+    };
+    const handler = (act, el) => {
+      if (act === 'buy') {
+        const s = o.stock[+el.dataset.i];
+        const fi = G.bagFree(st);
+        if (s.sold || st.gold < s.price || fi < 0) return;
+        st.gold -= s.price; s.sold = true; st.inv.bag[fi] = s.item; G.discoverItem(s.item);
+        G.log(st, `購買了 ${s.item.name}`, 'r' + s.item.rarity);
+      } else if (act === 'svc') {
+        const s = UI.services(o)[+el.dataset.i];
+        if (st.gold < s.p || s.ok === false) return;
+        st.gold -= s.p; s.run();
+      } else return;
+      UI.saveRun(); UI.renderSide();
+      UI.openModal(render(), handler, { wide: true });
+    };
+    UI.openModal(render(), handler, { wide: true });
+  };
+  UI.services = function (o) {
+    const st = UI.st, P = G.P(st);
+    o.svc = o.svc || {};
+    const out = [
+      { t: '補充一瓶血瓶', p: 20 + st.depth * 2, ok: st.flask.charges < st.flask.max, run: () => { st.flask.charges++; } },
+      { t: '治療（回復 10 生命）', p: 18 + st.depth * 2, ok: P.hp < P.mhp, run: () => { G.heal(st, P, 10); } },
+      { t: '購買回溯沙（本層回溯 +1）', p: 30, ok: st.mutators.indexOf('cursed') < 0, run: () => { st.undo++; } },
+    ];
+    st.inv.skills.forEach((t, i) => {
+      if (t && t.sockets.length < 3) out.push({ t: `為【${G.CORES[t.core].name}】增加一個插槽`, p: 45 + t.sockets.length * 25, ok: !o.svc['sock' + t.uid], run: () => { t.sockets.push(null); o.svc['sock' + t.uid] = 1; } });
+    });
+    return out;
+  };
+  UI.openEvent = function (o) {
+    const st = UI.st, ev = G.EVENTS[o.event];
+    const choices = ev.choices(st);
+    let h = `<h2>${esc(ev.title)}</h2><p class="story">${esc(ev.text)}</p><div class="choices">`;
+    choices.forEach((c, i) => { h += `<button class="choice" data-act="ev" data-i="${i}" ${c.ok === false ? 'disabled' : ''}>${esc(c.t)}</button>`; });
+    h += '</div>';
+    UI.openModal(h, (act, el) => {
+      if (act !== 'ev') return;
+      const msg = G.runEvent(st, o, +el.dataset.i);
+      UI.saveRun(); UI.renderSide();
+      if (msg) UI.openModal(`<h2>${esc(ev.title)}</h2><p class="story">${esc(msg)}</p><div class="btns"><button data-act="close">繼續</button></div>`, () => {});
+      else UI.closeModal();
+    });
+  };
+  UI.openVictory = function () {
+    const st = UI.st;
+    UI.openModal(`<h2 class="gold">深淵之眼閉上了</h2><p class="story">你擊敗了第十層的守門者。<br>傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br><br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？</p>
+      <div class="btns"><button data-act="cont" class="primary">繼續深入無盡深淵</button><button data-act="retire">凱旋而歸（結束冒險，額外 +40 記憶碎片）</button></div>`, (act) => {
+      if (act === 'cont') { UI.closeModal(); UI.meta.wins++; UI.saveMeta(); }
+      if (act === 'retire') { UI.meta.wins++; st.retired = true; st.over = true; UI.closeModal(); UI.onDeath(); }
+    }, { closable: false });
+  };
+  UI.onDeath = function () {
+    const st = UI.st;
+    if (!st || st.deathShown) return;
+    st.deathShown = true;
+    UI.stopAuto();
+    let gain = st.depth * 2 + st.stats.bosses * 10 + Math.floor(st.stats.kills / 8) + Math.max(0, st.depth - 10) * 2;
+    if (st.retired) gain += 40;
+    UI.meta.shards += gain; UI.meta.runs++;
+    if (st.depth > (UI.meta.best.depth || 0)) UI.meta.best.depth = st.depth;
+    if (st.daily) { const d = UI.meta.daily[st.daily] || 0; UI.meta.daily[st.daily] = Math.max(d, st.depth); }
+    UI.saveMeta(); UI.clearRun();
+    const combos = Object.keys(st.stats.combos).map((k) => `${G.COMBOS[k].name}×${st.stats.combos[k]}`).join('　') || '無';
+    UI.openModal(`<h2 class="${st.retired ? 'gold' : 'bad'}">${st.retired ? '凱旋而歸' : '你倒在了深淵之中'}</h2>
+      <div class="summary">
+        <div><span>到達深度</span><b>${st.depth}</b></div><div><span>擊殺</span><b>${st.stats.kills}</b></div>
+        <div><span>擊敗首領</span><b>${st.stats.bosses}</b></div><div><span>經過回合</span><b>${st.stats.turns}</b></div>
+      </div><p class="dim">觸發的連鎖反應：${esc(combos)}</p>
+      <p class="gain">獲得 <b>${gain}</b> 記憶碎片（本次冒險中的新發現另外獲得 ${st.stats.found || 0}）</p>
+      <div class="btns"><button data-act="title" class="primary">返回聖所</button></div>`, (act) => { if (act === 'title') { UI.closeModal(); UI.showTitle(); } }, { closable: false });
+  };
+
+  // item context menu
+  UI.itemMenu = function (src, idx, ev) {
+    const st = UI.st;
+    const opts = [];
+    if (src === 'bag') {
+      const it = st.inv.bag[idx]; if (!it) return;
+      if (it.kind === 'ring') { opts.push(['裝備到戒指（左）', () => G.equipGear(st, idx, 'ring1')]); opts.push(['裝備到戒指（右）', () => G.equipGear(st, idx, 'ring2')]); }
+      else if (G.GEAR_SLOTS.indexOf(it.kind) >= 0) opts.push(['裝備', () => G.equipGear(st, idx)]);
+      else if (it.kind === 'tablet') {
+        for (let i = 0; i < 4; i++) { const cur = st.inv.skills[i]; opts.push([`放入技能槽 ${i + 1}${cur ? `（替換 ${G.CORES[cur.core].name}）` : ''}`, () => G.equipTablet(st, idx, i)]); }
+      } else if (it.kind === 'support') {
+        st.inv.skills.forEach((t, i) => {
+          if (!t) return;
+          t.sockets.forEach((s, j) => {
+            const ok = G.supValid(it.sup, t.core);
+            opts.push([`鑲嵌到 ${i + 1}【${G.CORES[t.core].name}】插槽 ${j + 1}${s ? `（替換 ${G.SUPPORTS[s].name}）` : ''}${ok ? '' : ' ⚠無效'}`, () => G.socketGem(st, idx, { skill: i }, j), ok ? '' : 'warnopt']);
+          });
+        });
+        if (!opts.length) opts.push(['（沒有已裝備的技能石板可以鑲嵌）', null]);
+      }
+      opts.push([`分解（+${G.salvageValue(it) + (it.sockets ? it.sockets.filter(Boolean).length * 7 : 0)} 金）`, () => { const v = G.salvage(st, idx); G.log(st, `分解了 ${it.name}，獲得 ${v} 金幣。`); return true; }, 'danger']);
+    } else if (src === 'gear') {
+      const it = st.inv.gear[idx]; if (!it) return;
+      opts.push(['卸下到背包', () => G.unequipGear(st, idx)]);
+    } else if (src === 'skill') {
+      const it = st.inv.skills[idx]; if (!it) return;
+      opts.push(['卸下到背包', () => G.unequipTablet(st, idx)]);
+    }
+    const menu = $('#menu');
+    menu.innerHTML = opts.map((o, i) => `<div class="mi ${o[1] ? '' : 'dis'} ${o[2] || ''}" data-i="${i}">${esc(o[0])}</div>`).join('');
+    menu.style.display = 'block';
+    const r = menu.getBoundingClientRect();
+    let x = ev.clientX, y = ev.clientY;
+    if (x + r.width > window.innerWidth) x = window.innerWidth - r.width - 6;
+    if (y + r.height > window.innerHeight) y = window.innerHeight - r.height - 6;
+    menu.style.left = x + 'px'; menu.style.top = y + 'px';
+    menu.onclick = (e) => {
+      const el = e.target.closest('.mi'); if (!el) return;
+      const o = opts[+el.dataset.i];
+      menu.style.display = 'none';
+      if (o && o[1]) UI.invOp(o[1]);
+    };
+    showTip(null);
+  };
+
+  // ================================================================ screens
+  UI.showScreen = function (html) {
+    const s = $('#screen');
+    s.innerHTML = html; s.classList.remove('hidden');
+  };
+  UI.hideScreen = () => { $('#screen').classList.add('hidden'); $('#screen').innerHTML = ''; };
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  UI.showTitle = function () {
+    UI.st = null;
+    UI.closeModal();
+    const m = UI.meta;
+    const cx = m.codex;
+    let found = 0, total = 0;
+    for (const k in cx) { const src = codexSrc(k); total += Object.keys(src).length; found += Object.keys(src).filter((id) => cx[k][id]).length; }
+    const daily = m.daily[todayStr()];
+    UI.showScreen(`<div class="title-wrap">
+      <div class="logo"><div class="l1">深淵刻印</div><div class="l2">SIGIL OF THE ABYSS</div></div>
+      <p class="tag">回合制・意圖可見・符文組合<br>每一步都是一道謎題。深淵沒有盡頭。</p>
+      <div class="menu">
+        ${UI.hasRun() ? '<button data-s="continue" class="primary">繼續冒險</button>' : ''}
+        <button data-s="new" class="${UI.hasRun() ? '' : 'primary'}">新的冒險</button>
+        <button data-s="daily">每日挑戰 <small>${daily != null ? `今日最佳：第 ${daily} 層` : todayStr()}</small></button>
+        <button data-s="sanctum">聖所 <small>記憶碎片 ${m.shards}</small></button>
+        <button data-s="codex">圖鑑 <small>${found} / ${total}</small></button>
+        <button data-s="help">遊戲說明</button>
+      </div>
+      <div class="meta-line">最深紀錄：第 ${m.best.depth || 0} 層・冒險次數 ${m.runs}・凱旋 ${m.wins}</div>
+    </div>`);
+  };
+  UI.showOrigins = function (daily) {
+    if (daily) {
+      const ds = todayStr(), seed = G.strHash('daily' + ds);
+      const ors = Object.keys(G.ORIGINS);
+      const o = ors[seed % ors.length];
+      UI.startRun(o, seed, ds);
+      return;
+    }
+    let h = '<div class="panel-screen"><h2>選擇你的起源</h2><div class="cards">';
+    for (const k in G.ORIGINS) {
+      const o = G.ORIGINS[k], ok = UI.originOk(k);
+      const u = G.UNLOCKS.find((x) => x.key === k && x.kind === 'origins');
+      h += `<div class="card ${ok ? '' : 'locked'}" ${ok ? `data-s="origin" data-o="${k}"` : ''}>
+        <div class="reward">${o.name}</div><div class="rdesc">${esc(o.desc)}</div>
+        <div class="ostats">生命 ${o.hp}・${G.WEAPONS[o.weapon].name}<br>${o.skills.map(([c, s]) => G.CORES[c].name + (s.filter(Boolean).length ? '（' + s.filter(Boolean).map((x) => G.SUPPORTS[x].name).join('、') + '）' : '')).join('・')}</div>
+        ${ok ? '' : `<div class="lock">在聖所以 ${u ? u.cost : '?'} 記憶碎片解鎖</div>`}</div>`;
+    }
+    h += '</div><div class="btns"><button data-s="title">返回</button></div></div>';
+    UI.showScreen(h);
+  };
+  UI.startRun = function (origin, seed, daily) {
+    const pool = daily ? { cores: Object.keys(G.CORES), supports: Object.keys(G.SUPPORTS), legends: Object.keys(G.LEGENDS) } : UI.pool();
+    UI.st = G.newRun(origin, seed >>> 0, { pool, perks: daily ? {} : UI.perks(), daily: daily || null });
+    UI.undo = []; UI.aim = null; UI.preview = null;
+    G.FX.length = 0;
+    for (const t of UI.st.inv.skills) if (t) { UI.meta.codex.cores[t.core] = 1; for (const sp of t.sockets) if (sp) UI.meta.codex.supports[sp] = 1; }
+    UI.saveMeta();
+    UI.hideScreen();
+    G.R.snap(UI.st);
+    UI.saveRun(); UI.renderSide();
+    UI.hint('start', '<b>歡迎來到深淵。</b>這是一個回合制遊戲：你行動一次，敵人才行動一次。<br>按 <b>1–4</b> 瞄準技能，滑鼠指向會<b>預覽結果</b>，點擊施放。按 <b>?</b> 查看完整說明。');
+  };
+  UI.continueRun = function () {
+    try { UI.st = JSON.parse(localStorage.getItem(RUN_KEY)); } catch (e) { UI.st = null; }
+    if (!UI.st) { UI.showTitle(); return; }
+    UI.undo = []; UI.aim = null; UI.preview = null;
+    G.FX.length = 0;
+    G.updateAwake(UI.st);
+    UI.hideScreen();
+    G.R.snap(UI.st);
+    UI.renderSide();
+  };
+  UI.showSanctum = function () {
+    const m = UI.meta;
+    let h = `<div class="panel-screen"><h2>聖所</h2><p class="sub">記憶碎片：<b class="gold">${m.shards}</b>　——　解鎖的是「更多選擇」，而不是更強的數值。新的符文與傳奇會加入掉落池。</p><div class="unlocks">`;
+    for (const u of G.UNLOCKS) {
+      const have = unlocked(u.id);
+      let desc = '';
+      if (u.kind === 'origins') desc = G.ORIGINS[u.key].desc;
+      else if (u.kind === 'cores') desc = UI.coreDesc(u.key);
+      else if (u.kind === 'supports') desc = G.SUPPORTS[u.key].desc;
+      else if (u.kind === 'legends') desc = G.LEGENDS[u.key].desc;
+      h += `<div class="unl ${have ? 'have' : ''}"><div><b>${esc(u.name)}</b><div class="dim">${esc(desc)}</div></div>${have ? '<span class="ok">已解鎖</span>' : `<button data-s="buy" data-u="${u.id}" ${m.shards < u.cost ? 'disabled' : ''}>${u.cost} 碎片</button>`}</div>`;
+    }
+    h += '</div><div class="btns"><button data-s="title">返回</button></div></div>';
+    UI.showScreen(h);
+  };
+  UI.showCodex = function (tab) {
+    tab = tab || 'combos';
+    const cx = UI.meta.codex;
+    let h = '<div class="panel-screen"><h2>圖鑑</h2><div class="tabs">';
+    for (const k in KIND_NAMES) {
+      const src = codexSrc(k), n = Object.keys(src).filter((id) => cx[k][id]).length;
+      h += `<button data-s="ctab" data-t="${k}" class="${k === tab ? 'on' : ''}">${KIND_NAMES[k]} <small>${n}/${Object.keys(src).length}</small></button>`;
+    }
+    h += '</div><div class="codex">';
+    const src = codexSrc(tab);
+    for (const id in src) {
+      const e = src[id], got = cx[tab][id];
+      let desc = e.desc;
+      if (typeof desc === 'function') desc = UI.coreDesc(id);
+      h += `<div class="centry ${got ? '' : 'unk'}"><b>${got ? esc(e.name) : '？？？'}</b><div>${got ? esc(desc || '') : '尚未發現'}</div></div>`;
+    }
+    h += '</div><div class="btns"><button data-s="title">返回</button></div></div>';
+    UI.showScreen(h);
+  };
+  UI.helpHTML = function () {
+    return `<h2>遊戲說明</h2><div class="help">
+      <h3>核心規則</h3>
+      <p>這是<b>回合制</b>遊戲：你行動一次，所有敵人才行動一次。不需要任何反應速度。</p>
+      <p>敵人會<b>提前一回合宣告攻擊</b>：紅色格子就是它下回合要打的地方。攻擊會跟著敵人移動——把它推開，攻擊方向也跟著改變，甚至可以讓它打到自己的同伴。</p>
+      <p>你的技能結果是<b>完全確定</b>的。瞄準時會預覽每一個傷害、擊退和擊殺。</p>
+      <h3>戰鬥的思路</h3>
+      <p>・<b>推擊</b>：把敵人推向牆壁或其他單位造成撞擊傷害；推進深淵直接秒殺。</p>
+      <p>・<b>元素與地形</b>：火會點燃枯草與油漬；寒霜讓水結冰、讓敵人跳過回合；雷霆在水中傳導；冰面讓被推的單位滑行。</p>
+      <p>・<b>碎冰</b>：冰凍的敵人受到非冰霜攻擊時額外 +2 傷害。</p>
+      <p>・<b>格擋</b>：只在敵人的回合有效，你的回合開始時歸零。</p>
+      <p>・<b>七種元素</b>：烈焰、寒霜、雷霆、劇毒、撕裂（流血）、岩脈（大地）、虛空。它們彼此反應：點燃中毒的敵人會「毒爆」；火遇水化為遮蔽視線的蒸汽；點燃毒氣會整片爆燃；流血的敵人被推動時每格受傷；岩脈在目標身後立起石牆讓推擊變成撞牆；寒霜或大地能冷卻熔岩、大地能填平深淵。</p>
+      <p>・<b>地形與物件</b>：水晶會反彈投射物、傳送門會讓被推的單位從另一端飛出、風口每回合吹動單位、泥沼讓擊退停下、巨石一推到底、雷霆塔一碰就放電、裂牆後藏著密室。把滑鼠移到任何東西上都能看到說明。</p>
+      <p>・<b>敵人</b>也各有規則：騎士的盾牌擋正面、鏡魔反向模仿你的移動、石像鬼只在攻擊時脆弱、迫擊炮與落雷會提前兩回合標記。</p>
+      <h3>成長</h3>
+      <p>・<b>技能石板</b>決定核心效果，<b>支援符文</b>鑲嵌在石板插槽中改變它的行為。同一顆符文在不同石板上效果完全不同——試試看。</p>
+      <p>・裝備詞綴大多是<b>規則</b>而不是數值。數值很小、上限很低：深處的敵人不會被數值碾壓，只會被聰明的組合擊敗。</p>
+      <p>・階梯處可以選擇下一層的道路：<b>變異</b>越多，戰利品越好。第 10 層之後是沒有盡頭的<b>無盡深淵</b>。</p>
+      <p>・死亡後獲得<b>記憶碎片</b>，在聖所解鎖新的起源、符文與傳奇（更多選擇，而非更強）。發現新的連鎖反應也會獲得碎片。</p>
+      <h3>操作</h3>
+      <p>移動：WASD / 方向鍵 / 數字鍵盤，斜向 Q E Z C。撞向敵人＝近戰攻擊。滑鼠點擊相鄰格移動，點擊遠處自動前往。</p>
+      <p>1–4 瞄準技能（再按一次或點擊施放）・空白鍵 等待・F 血瓶・R 回溯一回合・X 自動探索・M 地圖・Esc 取消</p>
+      <p>戰鬥中更換裝備或符文會花費一回合。</p>
+    </div><div class="btns"><button data-act="close" data-s="title">關閉</button></div>`;
+  };
+
+  // ================================================================ input
+  const KEYDIR = { arrowup: 0, arrowright: 2, arrowdown: 4, arrowleft: 6, w: 0, d: 2, s: 4, a: 6, k: 0, l: 2, j: 4, h: 6, q: 7, e: 1, z: 5, c: 3, y: 7, u: 1, b: 5, n: 3 };
+  const CODEDIR = { Numpad8: 0, Numpad9: 1, Numpad6: 2, Numpad3: 3, Numpad2: 4, Numpad1: 5, Numpad4: 6, Numpad7: 7 };
+  function onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    $('#menu').style.display = 'none';
+    if (UI.modal) {
+      if (key === 'escape' && UI.modal.closable) UI.closeModal();
+      return;
+    }
+    if (!UI.st || !$('#screen').classList.contains('hidden')) return;
+    const st = UI.st;
+    if (st.over) return;
+    if (UI.auto) { UI.stopAuto(); e.preventDefault(); return; }
+    let dir = CODEDIR[e.code];
+    if (dir == null) dir = KEYDIR[key];
+    if (UI.aim) {
+      const A = UI.aim, P = G.P(st);
+      if (key === 'escape') { UI.cancelAim(); e.preventDefault(); return; }
+      if (key === 'enter' || key === ' ' || e.code === 'Numpad5') { UI.confirmAim(); e.preventDefault(); return; }
+      if (/^[1-4]$/.test(key)) { const sl = +key - 1; if (sl === A.slot) UI.confirmAim(); else { UI.aim = null; UI.startAim(sl); } e.preventDefault(); return; }
+      if (dir != null) {
+        if (A.dirMode) { if (A.dir === dir) { UI.confirmAim(); } else { A.dir = dir; UI.updateAimPreview(); } }
+        else if (!A.self) {
+          const nx = (A.tx != null ? A.tx : P.x) + D[dir][0], ny = (A.ty != null ? A.ty : P.y) + D[dir][1];
+          if (G.cheb(nx, ny, P.x, P.y) <= A.s.range) { A.tx = nx; A.ty = ny; UI.updateAimPreview(); }
+        }
+        e.preventDefault();
+      }
+      return;
+    }
+    if (UI.showMap && (key === 'm' || key === 'escape')) { UI.showMap = false; return; }
+    if (dir != null) { UI.doAct({ t: 'move', dir }); e.preventDefault(); return; }
+    if (/^[1-4]$/.test(key)) { UI.startAim(+key - 1); e.preventDefault(); return; }
+    switch (key) {
+      case ' ': case '.': UI.doAct({ t: 'wait' }); e.preventDefault(); break;
+      case 'f': UI.doAct({ t: 'flask' }); break;
+      case 'r': case 'backspace': UI.doUndo(); e.preventDefault(); break;
+      case 'x': UI.startExplore(); break;
+      case 'm': UI.showMap = !UI.showMap; break;
+      case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
+      case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
+      case 'escape': UI.openModal(`<h2>暫停</h2><div class="btns col"><button data-act="close" class="primary">繼續遊戲</button><button data-act="help">遊戲說明</button><button data-act="quit">儲存並返回標題</button><button data-act="abandon" class="dangerbtn">放棄這次冒險</button></div>`, (act) => {
+        if (act === 'help') UI.openModal(UI.helpHTML(), () => {}, { wide: true });
+        if (act === 'quit') { UI.saveRun(); UI.showTitle(); }
+        if (act === 'abandon') { st.over = true; UI.closeModal(); UI.onDeath(); }
+      }); break;
+    }
+    if (e.code === 'Numpad5') UI.doAct({ t: 'wait' });
+  }
+
+  function onMouseMove(e) {
+    UI.mouse.x = e.clientX; UI.mouse.y = e.clientY;
+    const st = UI.st;
+    if (!st || UI.modal) return;
+    const rect = $('#cv').getBoundingClientRect();
+    const t = G.R.toTile(e.clientX - rect.left, e.clientY - rect.top);
+    const changed = !UI.hover || UI.hover.x !== t.x || UI.hover.y !== t.y;
+    UI.hover = t;
+    const vis = G.lastVis, m = st.map;
+    const inb = t.x >= 0 && t.y >= 0 && t.x < m.w && t.y < m.h;
+    const ent = inb && vis && vis[t.y * m.w + t.x] ? G.entAt(st, t.x, t.y) : null;
+    UI.hoverEnt = ent && ent.kind === 'enemy' ? ent.id : null;
+    if (changed) {
+      const P = G.P(st);
+      if (UI.aim) {
+        const A = UI.aim;
+        if (A.dirMode) { if (t.x !== P.x || t.y !== P.y) A.dir = G.snapDir(t.x - P.x, t.y - P.y); }
+        else if (!A.self && A.targets.some(([x, y]) => x === t.x && y === t.y)) { A.tx = t.x; A.ty = t.y; }
+        UI.updateAimPreview();
+      } else if (ent && ent.kind === 'enemy' && G.cheb(t.x, t.y, P.x, P.y) === 1) {
+        const key = 'melee' + t.x + ',' + t.y + st.turn;
+        if (UI.pvKey !== key) { UI.pvKey = key; UI.preview = UI.computePreview({ t: 'melee', dir: G.dirOf(t.x - P.x, t.y - P.y) }); }
+      } else if (UI.preview) { UI.preview = null; UI.pvKey = ''; }
+    }
+    if (!inb || !m.seen[t.y * m.w + t.x]) { showTip(null); return; }
+    if (ent && (ent.kind !== 'enemy' || vis[t.y * m.w + t.x])) showTip(UI.entHTML(ent) + (G.tile(st, t.x, t.y) !== T.FLOOR ? `<div class="tt-cmp">${UI.tileHTML(t.x, t.y)}</div>` : ''), e.clientX, e.clientY);
+    else {
+      const tt = G.tile(st, t.x, t.y);
+      if (tt !== T.FLOOR || G.cloudAt(st, t.x, t.y) || st.traps.some((r) => r.x === t.x && r.y === t.y) || st.ground.some((g) => g.x === t.x && g.y === t.y)) showTip(UI.tileHTML(t.x, t.y), e.clientX, e.clientY);
+      else showTip(null);
+    }
+  }
+  function onCanvasClick(e) {
+    const st = UI.st;
+    if (!st || UI.modal || st.over) return;
+    $('#menu').style.display = 'none';
+    if (UI.auto) { UI.stopAuto(); return; }
+    const rect = $('#cv').getBoundingClientRect();
+    const t = G.R.toTile(e.clientX - rect.left, e.clientY - rect.top);
+    if (UI.showMap) { UI.showMap = false; return; }
+    if (UI.aim) {
+      const A = UI.aim, P = G.P(st);
+      if (A.dirMode) { if (t.x !== P.x || t.y !== P.y) A.dir = G.snapDir(t.x - P.x, t.y - P.y); UI.confirmAim(); }
+      else if (A.self) UI.confirmAim();
+      else if (A.targets.some(([x, y]) => x === t.x && y === t.y)) { A.tx = t.x; A.ty = t.y; UI.confirmAim(); }
+      return;
+    }
+    const P = G.P(st);
+    const d = G.cheb(t.x, t.y, P.x, P.y);
+    if (d === 0) { if (G.tile(st, P.x, P.y) === T.STAIRS) UI.openDescent(); return; }
+    if (d === 1) { UI.doAct({ t: 'move', dir: G.dirOf(t.x - P.x, t.y - P.y) }); return; }
+    if (t.x >= 0 && t.y >= 0 && t.x < st.map.w && t.y < st.map.h && st.map.seen[t.y * st.map.w + t.x]) UI.startTravel(t.x, t.y);
+  }
+
+  UI.init = function () {
+    UI.loadMeta();
+    G.R.init($('#cv'));
+    window.addEventListener('keydown', onKey);
+    const cv = $('#cv');
+    cv.addEventListener('mousemove', onMouseMove);
+    cv.addEventListener('mouseleave', () => { UI.hover = null; UI.hoverEnt = null; showTip(null); });
+    cv.addEventListener('click', onCanvasClick);
+    cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (UI.aim) UI.cancelAim(); });
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest && e.target.closest('[data-tip]');
+      if (!el || !UI.st) { if (!e.target.closest || !e.target.closest('#cv')) showTip(null); return; }
+      const h = UI.tipFor(el.dataset.tip);
+      showTip(h, e.clientX, e.clientY);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (e.target.closest && e.target.closest('[data-tip]')) {
+        const tip = $('#tip');
+        if (tip.style.display === 'block') showTip(tip.innerHTML, e.clientX, e.clientY);
+      }
+    });
+    $('#side').addEventListener('click', (e) => {
+      const el = e.target.closest('[data-act]'); if (!el || !UI.st || UI.modal) return;
+      const act = el.dataset.act;
+      if (act === 'sock') { e.stopPropagation(); const i = +el.dataset.i, j = +el.dataset.j; if (UI.st.inv.skills[i].sockets[j]) UI.invOp(() => G.unsocket(UI.st, i, j)); return; }
+      if (act === 'skill') UI.startAim(+el.dataset.i);
+      if (act === 'bag') UI.itemMenu('bag', +el.dataset.i, e);
+      if (act === 'gear') UI.itemMenu('gear', el.dataset.s, e);
+    });
+    $('#side').addEventListener('contextmenu', (e) => {
+      const el = e.target.closest('[data-act="skill"]'); if (!el || !UI.st) return;
+      e.preventDefault(); UI.itemMenu('skill', +el.dataset.i, e);
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu') && !e.target.closest('#side')) $('#menu').style.display = 'none'; });
+    $('#modal').addEventListener('click', (e) => {
+      if (!UI.modal) return;
+      const el = e.target.closest('[data-act]');
+      if (!el) { if (e.target.id === 'modal' && UI.modal.closable) UI.closeModal(); return; }
+      if (el.disabled) return;
+      const act = el.dataset.act;
+      if (act === 'close') { UI.closeModal(); return; }
+      UI.modal.handler(act, el);
+    });
+    $('#screen').addEventListener('click', (e) => {
+      const el = e.target.closest('[data-s]'); if (!el || el.disabled) return;
+      const s = el.dataset.s;
+      if (s === 'continue') UI.continueRun();
+      else if (s === 'new') UI.showOrigins(false);
+      else if (s === 'daily') UI.showOrigins(true);
+      else if (s === 'origin') UI.startRun(el.dataset.o, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+      else if (s === 'sanctum') UI.showSanctum();
+      else if (s === 'codex') UI.showCodex();
+      else if (s === 'ctab') UI.showCodex(el.dataset.t);
+      else if (s === 'help') UI.showScreen(`<div class="panel-screen">${UI.helpHTML()}</div>`);
+      else if (s === 'title') UI.showTitle();
+      else if (s === 'buy') {
+        const u = G.UNLOCKS.find((x) => x.id === el.dataset.u);
+        if (u && UI.meta.shards >= u.cost && !unlocked(u.id)) { UI.meta.shards -= u.cost; UI.meta.unlocked.push(u.id); UI.saveMeta(); }
+        UI.showSanctum();
+      }
+    });
+    UI.showTitle();
+    const frame = () => {
+      if (G.FX.length) {
+        const evs = G.FX.splice(0, G.FX.length);
+        const rest = [];
+        for (const ev of evs) { if (ev.type === 'discover') UI.onDiscover(ev.kind, ev.id); else rest.push(ev); }
+        G.R.consume(rest, UI.st);
+      }
+      G.R.draw(UI.st, UI);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+})();
