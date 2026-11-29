@@ -599,6 +599,244 @@
     c.save(); c.globalCompositeOperation = 'lighter'; glow(c, 0, 0, 0.45, '#80c0ff', 0.25); c.restore();
   };
 
+  // ================================================================ objects & NPCs (unit space, base at y≈0.38)
+  const O = S.O = {};
+  function barrelBody(c, body, hoop, sym, a) {
+    ell(c, 0, 0.36, 0.22, 0.06, 'rgba(0,0,0,0.35)', 0);
+    c.beginPath(); c.moveTo(-0.2, -0.26); c.quadraticCurveTo(-0.26, 0.04, -0.2, 0.34); c.lineTo(0.2, 0.34); c.quadraticCurveTo(0.26, 0.04, 0.2, -0.26); c.closePath(); fs(c, body, 0.035);
+    for (let i = -2; i <= 2; i++) ln(c, i * 0.075, -0.24, i * 0.08, 0.32, 'rgba(0,0,0,0.25)', 0.012);
+    ell(c, 0, -0.26, 0.2, 0.06, shadeHex(body, 1.25), 0.03);
+    for (const y of [-0.15, 0.22]) { c.beginPath(); c.moveTo(-0.235, y); c.quadraticCurveTo(0, y + 0.04, 0.235, y); c.strokeStyle = OL; c.lineWidth = 0.05; c.stroke(); c.strokeStyle = hoop; c.lineWidth = 0.03; c.stroke(); }
+    sym(c, a);
+  }
+  O.barrel = (c, a) => barrelBody(c, '#8a4a22', '#5a5a64', (c2) => { poly(c2, [0, -0.08, 0.09, 0.1, -0.09, 0.1], '#f0c040', 0.02); ln(c2, 0, -0.03, 0, 0.04, '#301000', 0.02); circ(c2, 0, 0.07, 0.01, '#301000', 0); }, a);
+  O.gasBarrel = (c, a) => barrelBody(c, '#4a6a28', '#3a3a40', (c2) => { circ(c2, 0, 0.03, 0.08, '#c8f060', 0.02); for (let i = 0; i < 3; i++) { const g2 = i * 2.1; circ(c2, Math.cos(g2) * 0.04, 0.03 + Math.sin(g2) * 0.04, 0.025, '#2a3a10', 0); } if (Math.random() < 0.03) R0().parts.push({ x: a.ex + (Math.random() - 0.5) * 0.2, y: a.ey - 0.3, vx: 0, vy: -0.3, life: 1, max: 1, c: '#a8e848', s: 0.05 }); }, a);
+  O.frostBarrel = (c, a) => barrelBody(c, '#2a5a80', '#c0d8e8', (c2) => { for (let i = 0; i < 3; i++) { const g2 = i * Math.PI / 3; ln(c2, Math.cos(g2) * 0.09, 0.03 + Math.sin(g2) * 0.09, -Math.cos(g2) * 0.09, 0.03 - Math.sin(g2) * 0.09, '#e8f8ff', 0.02); } }, a);
+  const R0 = () => G.R;
+  O.sporePod = (c, a) => {
+    const p = 1 + Math.sin(a.t * 3) * 0.05;
+    ell(c, 0, 0.36, 0.2, 0.05, 'rgba(0,0,0,0.35)', 0);
+    for (const [x, r] of [[-0.12, 0.05], [0.12, 0.05]]) limb(c, x, 0.34, x * 0.5, 0.15, '#5a3a70', r);
+    c.beginPath(); c.moveTo(0, 0.32); c.bezierCurveTo(-0.3 * p, 0.25, -0.26 * p, -0.28 * p, 0, -0.3 * p); c.bezierCurveTo(0.26 * p, -0.28 * p, 0.3 * p, 0.25, 0, 0.32); fs(c, '#8a50b8', 0.035);
+    for (const [x, y] of [[-0.08, -0.05], [0.07, 0.06], [0.0, -0.18], [-0.1, 0.14], [0.11, -0.12]]) { glow(c, x * p, y * p, 0.07, '#e8b0ff', 0.5 + 0.3 * Math.sin(a.t * 4 + x * 30)); circ(c, x * p, y * p, 0.02, '#f8e0ff', 0); }
+  };
+  O.brazier = (c, a) => {
+    ell(c, 0, 0.36, 0.2, 0.05, 'rgba(0,0,0,0.35)', 0);
+    for (const s of [-1, 1]) limb(c, 0, 0.05, s * 0.14, 0.36, '#3a3a40', 0.035);
+    limb(c, 0, 0.05, 0, 0.36, '#3a3a40', 0.035);
+    c.beginPath(); c.moveTo(-0.22, -0.06); c.quadraticCurveTo(0, 0.18, 0.22, -0.06); c.closePath(); fs(c, '#5a4a3a', 0.035);
+    ell(c, 0, -0.06, 0.22, 0.05, '#2a1a10', 0.03);
+    for (let i = 0; i < 3; i++) {
+      const fh = 0.22 + Math.sin(a.t * 10 + i * 2) * 0.05, fx = -0.1 + i * 0.1;
+      c.beginPath(); c.moveTo(fx - 0.07, -0.06); c.quadraticCurveTo(fx, -0.06 - fh * 1.8, fx + 0.07, -0.06); fs(c, i === 1 ? '#ffd060' : '#ff7a2a', 0);
+    }
+    glow(c, 0, -0.2, 0.3, '#ff9040', 0.35);
+  };
+  O.boulder = (c) => {
+    ell(c, 0, 0.36, 0.3, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.28, 0.2, -0.3, -0.06, -0.14, -0.28, 0.12, -0.3, 0.3, -0.1, 0.3, 0.2, 0.12, 0.34, -0.14, 0.34], '#8a7c68', 0.04);
+    poly(c, [-0.14, -0.28, 0.12, -0.3, 0.04, -0.08, -0.18, -0.04], '#a89880', 0);
+    poly(c, [0.3, -0.1, 0.3, 0.2, 0.12, 0.34, 0.08, 0.06], '#6a5c4a', 0);
+    ln(c, -0.12, 0.08, 0.02, 0.18, 'rgba(0,0,0,0.35)', 0.015);
+    for (const [x, y] of [[-0.2, 0.0], [0.18, 0.1], [-0.05, 0.25]]) circ(c, x, y, 0.025, '#5a8040', 0);
+  };
+  O.tesla = (c, a, e) => {
+    const on = !(e && e.cd);
+    ell(c, 0, 0.36, 0.2, 0.05, 'rgba(0,0,0,0.35)', 0);
+    poly(c, [-0.16, 0.36, 0.16, 0.36, 0.1, 0.22, -0.1, 0.22], '#4a4a52', 0.03);
+    poly(c, [-0.06, 0.22, 0.06, 0.22, 0.04, -0.24, -0.04, -0.24], '#8a6a30', 0.03);
+    for (let i = 0; i < 5; i++) ell(c, 0, 0.15 - i * 0.08, 0.12 - i * 0.012, 0.025, '#c89a40', 0.02);
+    if (on) glow(c, 0, -0.32, 0.25, '#fff070', 0.45 + 0.25 * Math.sin(a.t * 9));
+    circ(c, 0, -0.32, 0.08, on ? '#fff4a0' : '#6a6050', 0.03);
+    if (on && Math.random() < 0.25) { c.beginPath(); c.moveTo(0, -0.32); let x = 0, y = -0.32; for (let i = 0; i < 4; i++) { x += (Math.random() - 0.5) * 0.12; y -= 0.06; c.lineTo(x, y); } c.strokeStyle = '#fffbd0'; c.lineWidth = 0.012; c.stroke(); }
+  };
+  O.bell = (c, a, e) => {
+    const sw = e && e.used ? 0 : Math.sin(a.t * 1.5) * 0.06;
+    ell(c, 0, 0.36, 0.28, 0.06, 'rgba(0,0,0,0.35)', 0);
+    limb(c, -0.26, 0.36, -0.22, -0.36, '#5a3a20', 0.05); limb(c, 0.26, 0.36, 0.22, -0.36, '#5a3a20', 0.05);
+    limb(c, -0.26, -0.34, 0.26, -0.34, '#6a4a28', 0.06);
+    c.save(); c.translate(0, -0.3); c.rotate(sw);
+    ln(c, 0, 0, 0, 0.06, '#3a3a40', 0.03);
+    c.beginPath(); c.moveTo(-0.17, 0.4); c.quadraticCurveTo(-0.15, 0.06, 0, 0.06); c.quadraticCurveTo(0.15, 0.06, 0.17, 0.4); c.closePath(); fs(c, e && e.used ? '#6a5a40' : '#b8902e', 0.035);
+    ln(c, -0.16, 0.34, 0.16, 0.34, '#e8c060', 0.02); ln(c, -0.1, 0.16, 0.1, 0.16, 'rgba(255,240,200,0.4)', 0.015);
+    circ(c, 0, 0.44, 0.035, '#5a4a30', 0.02);
+    c.restore();
+  };
+  O.cage = (c, a) => {
+    ell(c, 0, 0.36, 0.28, 0.06, 'rgba(0,0,0,0.4)', 0);
+    c.save(); c.translate(0, 0.02); c.scale(0.8, 0.8); M.captive(c, Object.assign({}, a, { atk: 0 })); c.restore();
+    poly(c, [-0.28, 0.36, 0.28, 0.36, 0.28, 0.3, -0.28, 0.3], '#3a3a42', 0.03);
+    c.beginPath(); c.moveTo(-0.28, -0.3); c.quadraticCurveTo(0, -0.5, 0.28, -0.3); c.lineTo(0.28, -0.26); c.lineTo(-0.28, -0.26); c.closePath(); fs(c, '#3a3a42', 0.03);
+    for (let i = 0; i < 6; i++) { const x = -0.26 + i * 0.104; ln(c, x, -0.28, x, 0.32, OL, 0.035); ln(c, x, -0.28, x, 0.32, '#7a7a86', 0.02); }
+    poly(c, [0.06, 0.0, 0.14, 0.0, 0.14, 0.1, 0.06, 0.1], '#b89040', 0.02);
+  };
+  O.fountain = (c, a, e) => {
+    const used = e && e.used;
+    ell(c, 0, 0.36, 0.34, 0.07, 'rgba(0,0,0,0.4)', 0);
+    c.beginPath(); c.moveTo(-0.34, 0.12); c.lineTo(-0.3, 0.34); c.lineTo(0.3, 0.34); c.lineTo(0.34, 0.12); c.closePath(); fs(c, '#6a7280', 0.035);
+    ell(c, 0, 0.12, 0.34, 0.09, '#8a929e', 0.035);
+    ell(c, 0, 0.12, 0.28, 0.065, used ? '#2a3440' : '#3a90d8', 0);
+    poly(c, [-0.05, 0.1, 0.05, 0.1, 0.04, -0.22, -0.04, -0.22], '#7a828e', 0.03);
+    ell(c, 0, -0.22, 0.1, 0.035, '#8a929e', 0.025);
+    if (!used) {
+      for (let i = 0; i < 4; i++) { const ang = i * Math.PI / 2 + 0.6, p = (a.t * 0.8 + i * 0.25) % 1; c.beginPath(); c.moveTo(0, -0.24); c.quadraticCurveTo(Math.cos(ang) * 0.12, -0.4, Math.cos(ang) * 0.22 * p, -0.24 + p * 0.34); c.strokeStyle = 'rgba(160,220,255,0.7)'; c.lineWidth = 0.02; c.stroke(); }
+      glow(c, 0, 0.1, 0.35, '#80c8ff', 0.3);
+    }
+  };
+  O.chest = (c, a) => {
+    ell(c, 0, 0.36, 0.32, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.3, -0.02, 0.3, -0.02, 0.3, 0.34, -0.3, 0.34], '#6a4018', 0.035);
+    c.beginPath(); c.moveTo(-0.3, -0.02); c.quadraticCurveTo(0, -0.3, 0.3, -0.02); c.closePath(); fs(c, '#82521e', 0.035);
+    for (const x of [-0.22, 0.22]) { ln(c, x, -0.14 + Math.abs(x) * 0.4, x, 0.34, OL, 0.06); ln(c, x, -0.14 + Math.abs(x) * 0.4, x, 0.34, '#d8a838', 0.035); }
+    ln(c, -0.3, -0.02, 0.3, -0.02, '#d8a838', 0.03);
+    poly(c, [-0.06, -0.06, 0.06, -0.06, 0.06, 0.1, -0.06, 0.1], '#e8c050', 0.025);
+    circ(c, 0, 0.03, 0.018, '#3a2008', 0);
+    glow(c, 0, 0.0, 0.4, '#ffd060', 0.12 + 0.06 * Math.sin(a.t * 3));
+  };
+  O.shrine = (c, a, e) => {
+    const used = e && e.used, f = Math.sin(a.t * 2) * 0.03;
+    ell(c, 0, 0.36, 0.3, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.26, 0.36, 0.26, 0.36, 0.2, 0.18, -0.2, 0.18], '#5a6070', 0.035);
+    poly(c, [-0.14, 0.18, 0.14, 0.18, 0.1, 0.04, -0.1, 0.04], '#6a7080', 0.03);
+    for (let i = 0; i < 3; i++) ln(c, -0.18 + i * 0.18, 0.28, -0.14 + i * 0.18, 0.28, '#9ae4ff', 0.015);
+    if (!used) {
+      glow(c, 0, -0.2 + f, 0.36, '#9ae4ff', 0.45);
+      poly(c, [0, -0.42 + f, 0.1, -0.2 + f, 0, -0.02 + f, -0.1, -0.2 + f], '#bff0ff', 0.03);
+      poly(c, [0, -0.42 + f, 0.03, -0.2 + f, 0, -0.02 + f], 'rgba(255,255,255,0.5)', 0);
+    }
+  };
+  O.merchant = (c, a) => {
+    const b = Math.sin(a.t * 1.8) * 0.012;
+    ell(c, 0, 0.37, 0.26, 0.06, 'rgba(0,0,0,0.4)', 0);
+    // backpack
+    poly(c, [-0.3, -0.2 + b, -0.06, -0.24 + b, -0.06, 0.22, -0.32, 0.2], '#6a4a2a', 0.035);
+    for (let i = 0; i < 3; i++) ln(c, -0.3, -0.1 + i * 0.1 + b, -0.08, -0.12 + i * 0.1 + b, '#3a2414', 0.015);
+    circ(c, -0.2, -0.3 + b, 0.07, '#8a3a2a', 0.025); ln(c, -0.26, -0.26 + b, -0.3, -0.36 + b, '#c8a060', 0.02);
+    // robe
+    poly(c, [-0.14, 0.36, 0.16, 0.36, 0.1, -0.18 + b, -0.08, -0.18 + b], '#7a5a2a', 0.035);
+    ln(c, -0.12, 0.08, 0.14, 0.08, '#c89a40', 0.03);
+    c.beginPath(); c.moveTo(-0.11, -0.14 + b); c.quadraticCurveTo(0.01, -0.46 + b, 0.13, -0.14 + b); c.closePath(); fs(c, '#5a3e1e', 0.03);
+    ell(c, 0.04, -0.2 + b, 0.06, 0.06, '#c89a78', 0);
+    circ(c, 0.03, -0.21 + b, 0.012, '#201008', 0); circ(c, 0.07, -0.21 + b, 0.012, '#201008', 0);
+    poly(c, [0.0, -0.16 + b, 0.08, -0.16 + b, 0.04, -0.08 + b], '#e8e0d0', 0);
+    // lantern
+    ln(c, 0.18, -0.1 + b, 0.2, 0.04 + b, '#5a4a30', 0.015);
+    glow(c, 0.2, 0.1 + b, 0.25, '#ffc060', 0.5);
+    poly(c, [0.16, 0.04 + b, 0.24, 0.04 + b, 0.24, 0.15 + b, 0.16, 0.15 + b], '#ffe0a0', 0.02);
+    // coin
+    if (Math.sin(a.t) > 0.6) { circ(c, 0.12, -0.02 + b, 0.025, '#f2d256', 0.012); }
+  };
+  // events
+  const EV = O.ev = {};
+  EV.adventurer = (c, a) => {
+    ell(c, 0, 0.34, 0.32, 0.06, 'rgba(0,0,0,0.4)', 0);
+    ell(c, 0.06, 0.32, 0.14, 0.04, 'rgba(120,10,10,0.7)', 0);
+    c.save(); c.translate(-0.05, 0.1); c.rotate(-0.5); c.scale(0.85, 0.85); S.hero(c, { t: 0, step: 0, atk: 0 }, { cloak: '#3a4a6a', weapon: 'sword', wRar: 0, armor: 'mail', aRar: 0, amulet: null }); c.restore();
+    if (Math.sin(a.t * 1.2) > 0.3) R0().texts.length < 60 && Math.random() < 0.01 && 0;
+  };
+  EV.statue = (c, a) => {
+    ell(c, 0, 0.36, 0.26, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.2, 0.36, 0.2, 0.36, 0.16, 0.26, -0.16, 0.26], '#7a7a80', 0.03);
+    poly(c, [-0.12, 0.26, 0.12, 0.26, 0.09, -0.14, -0.09, -0.14], '#9a9aa2', 0.035);
+    circ(c, 0, -0.24, 0.1, '#a8a8b0', 0.035);
+    limb(c, -0.1, -0.08, -0.04, 0.04, '#9a9aa2', 0.05); limb(c, 0.1, -0.08, 0.04, 0.04, '#9a9aa2', 0.05);
+    c.beginPath(); c.ellipse(0, 0.04, 0.1, 0.05, 0, 0, Math.PI); c.closePath(); fs(c, '#8a8a92', 0.03);
+    glow(c, 0, 0.02, 0.2, '#f2d256', 0.2 + 0.1 * Math.sin(a.t * 2));
+  };
+  EV.fountain = (c, a) => {
+    ell(c, 0, 0.36, 0.34, 0.07, 'rgba(0,0,0,0.4)', 0);
+    c.beginPath(); c.moveTo(-0.34, 0.1); c.lineTo(-0.3, 0.34); c.lineTo(0.3, 0.34); c.lineTo(0.34, 0.1); c.closePath(); fs(c, '#4a3a40', 0.035);
+    ell(c, 0, 0.1, 0.34, 0.09, '#5a4a50', 0.035);
+    ell(c, 0, 0.1 + Math.sin(a.t * 3) * 0.005, 0.28, 0.065, '#a01828', 0);
+    for (let i = 0; i < 3; i++) { const p = (a.t * 0.7 + i / 3) % 1; circ(c, -0.12 + i * 0.12, 0.1 - p * 0.2, 0.02 * (1 - p), '#ff3040', 0); }
+    glow(c, 0, 0.06, 0.4, '#ff2030', 0.25);
+    for (const s of [-1, 1]) { poly(c, [s * 0.3, 0.1, s * 0.36, -0.2, s * 0.26, 0.06], '#3a2a30', 0.025); }
+  };
+  EV.cursedChest = (c, a) => {
+    glow(c, 0, 0.05, 0.45, '#9040ff', 0.25 + 0.1 * Math.sin(a.t * 2));
+    ell(c, 0, 0.36, 0.32, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.3, -0.02, 0.3, -0.02, 0.3, 0.34, -0.3, 0.34], '#1e1826', 0.035);
+    c.beginPath(); c.moveTo(-0.3, -0.02); c.quadraticCurveTo(0, -0.3, 0.3, -0.02); c.closePath(); fs(c, '#2a2234', 0.035);
+    for (const s of [-1, 1]) { ln(c, -0.3, s > 0 ? 0.3 : -0.06, 0.3, s > 0 ? -0.06 : 0.3, OL, 0.05); ln(c, -0.3, s > 0 ? 0.3 : -0.06, 0.3, s > 0 ? -0.06 : 0.3, '#8a8a96', 0.025); }
+    circ(c, 0, 0.12, 0.05, '#c060ff', 0.02);
+    eyes(c, -0.05, 0.12, 0.1, 0.012, '#e090ff');
+  };
+  EV.altar = (c, a) => {
+    ell(c, 0, 0.36, 0.32, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.3, 0.36, 0.3, 0.36, 0.26, 0.04, -0.26, 0.04], '#5a5468', 0.035);
+    poly(c, [-0.32, 0.04, 0.32, 0.04, 0.32, -0.04, -0.32, -0.04], '#6a6478', 0.03);
+    c.save(); c.translate(0, -0.2); c.rotate(Math.sin(a.t * 0.8) * 0.15);
+    poly(c, [-0.09, -0.14, 0.09, -0.14, 0, 0, 0.09, 0.14, -0.09, 0.14, 0, 0], '#d8c8a0', 0.025);
+    const p = (a.t * 0.15) % 1;
+    poly(c, [-0.06 * (1 - p), -0.12 + p * 0.1, 0.06 * (1 - p), -0.12 + p * 0.1, 0, 0], '#f2d256', 0);
+    poly(c, [-0.06 * p, 0.12, 0.06 * p, 0.12, 0, 0.12 - p * 0.1], '#f2d256', 0);
+    c.restore();
+    glow(c, 0, -0.2, 0.3, '#c8b8ff', 0.25);
+  };
+  EV.gambler = (c, a) => {
+    ell(c, 0, 0.36, 0.3, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.28, 0.08, 0.1, 0.08, 0.1, 0.12, -0.28, 0.12], '#5a3a20', 0.03);
+    limb(c, -0.24, 0.12, -0.24, 0.36, '#4a2a18', 0.035); limb(c, 0.06, 0.12, 0.06, 0.36, '#4a2a18', 0.035);
+    for (const [x, r] of [[-0.18, 0.2], [-0.06, -0.3]]) { c.save(); c.translate(x, 0.04 + Math.sin(a.t * 4 + x * 10) * 0.01); c.rotate(r); poly(c, [-0.035, -0.035, 0.035, -0.035, 0.035, 0.035, -0.035, 0.035], '#f0ece0', 0.015); circ(c, 0, 0, 0.008, '#a01010', 0); c.restore(); }
+    c.save(); c.translate(0.18, 0.04); c.scale(0.8, 0.8); M.imp(c, a); c.restore();
+  };
+  EV.library = (c) => {
+    ell(c, 0, 0.36, 0.3, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.28, 0.36, 0.28, 0.36, 0.28, -0.4, -0.28, -0.4], '#4a3020', 0.035);
+    const cols = ['#7a2a2a', '#2a4a7a', '#5a6a2a', '#6a4a8a', '#8a6a2a', '#2a6a6a'];
+    for (let r = 0; r < 3; r++) {
+      const y0 = -0.36 + r * 0.24;
+      poly(c, [-0.26, y0 + 0.21, 0.26, y0 + 0.21, 0.26, y0 + 0.24, -0.26, y0 + 0.24], '#2a1a10', 0);
+      let x = -0.24;
+      for (let i = 0; i < 6; i++) { const w = 0.06 + ((r * 7 + i * 3) % 3) * 0.012; const h = 0.15 + ((r + i) % 3) * 0.02; if (!(r === 1 && i === 3)) poly(c, [x, y0 + 0.21, x + w, y0 + 0.21, x + w, y0 + 0.21 - h, x, y0 + 0.21 - h], cols[(r * 2 + i) % 6], 0.012); x += w + 0.01; }
+    }
+  };
+  EV.obelisk = (c, a) => {
+    ell(c, 0, 0.36, 0.24, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.13, 0.36, 0.13, 0.36, 0.08, -0.38, 0, -0.5, -0.08, -0.38], '#3a3448', 0.035);
+    for (let i = 0; i < 5; i++) {
+      const y = -0.3 + i * 0.13, gl = 0.5 + 0.5 * Math.sin(a.t * 2 + i);
+      glow(c, 0, y, 0.08, '#b080ff', 0.4 * gl);
+      ln(c, -0.04, y - 0.03, 0.04, y + 0.03, `rgba(200,160,255,${0.5 + 0.5 * gl})`, 0.018); ln(c, 0.04, y - 0.03, -0.04, y + 0.03, `rgba(200,160,255,${0.5 + 0.5 * gl})`, 0.018);
+    }
+  };
+  EV.idol = (c, a) => {
+    ell(c, 0, 0.36, 0.28, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.18, 0.36, 0.18, 0.36, 0.14, 0.22, -0.14, 0.22], '#4a3a2a', 0.03);
+    ell(c, 0, 0.04, 0.14, 0.2, '#6a5030', 0.035);
+    for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
+      const ay = -0.08 + i * 0.1, ax = s * (0.22 + i * 0.03);
+      limb(c, s * 0.1, ay, ax, ay - 0.1 + i * 0.03, '#7a5a34', 0.03);
+      glow(c, ax, ay - 0.12 + i * 0.03, 0.06, ['#ff8c2e', '#f2d256', '#7896ff'][i], 0.7);
+      circ(c, ax, ay - 0.12 + i * 0.03, 0.022, ['#ff8c2e', '#f2d256', '#7896ff'][i], 0.012);
+    }
+    circ(c, 0, -0.24, 0.1, '#7a5a34', 0.035);
+    eyes(c, -0.04, -0.25, 0.08, 0.016, '#ff3020');
+  };
+  EV.alchemyTable = (c, a) => {
+    ell(c, 0, 0.36, 0.32, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.32, 0.04, 0.32, 0.04, 0.32, 0.1, -0.32, 0.1], '#6a4a2a', 0.03);
+    limb(c, -0.26, 0.1, -0.26, 0.36, '#4a3018', 0.04); limb(c, 0.26, 0.1, 0.26, 0.36, '#4a3018', 0.04);
+    const fl = [['#80e040', -0.2], ['#ff5070', -0.04], ['#60a0ff', 0.14]];
+    fl.forEach(([col, x], i) => {
+      circ(c, x, -0.04, 0.07, hexA(col, 0.85), 0.025);
+      poly(c, [x - 0.02, -0.1, x + 0.02, -0.1, x + 0.02, -0.18, x - 0.02, -0.18], '#c8d8e0', 0.015);
+      const p = (a.t * 0.8 + i * 0.3) % 1; circ(c, x + Math.sin(a.t * 3 + i) * 0.01, -0.2 - p * 0.15, 0.015 * (1 - p), col, 0);
+    });
+  };
+  EV.forge = (c, a) => {
+    ell(c, 0, 0.36, 0.34, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.32, 0.36, -0.04, 0.36, -0.06, -0.3, -0.3, -0.3], '#4a3a36', 0.035);
+    c.beginPath(); c.arc(-0.18, 0.06, 0.08, Math.PI, 0); c.lineTo(-0.1, 0.2); c.lineTo(-0.26, 0.2); c.closePath(); fs(c, '#100810', 0.025);
+    glow(c, -0.18, 0.1, 0.22, '#60a0ff', 0.6 + 0.2 * Math.sin(a.t * 6));
+    for (let i = 0; i < 2; i++) { const fh = 0.1 + Math.sin(a.t * 9 + i) * 0.03; c.beginPath(); c.moveTo(-0.24 + i * 0.08, 0.2); c.quadraticCurveTo(-0.21 + i * 0.08, 0.2 - fh * 1.6, -0.18 + i * 0.08, 0.2); fs(c, '#90c8ff', 0); }
+    poly(c, [0.04, 0.12, 0.32, 0.12, 0.28, 0.2, 0.22, 0.2, 0.22, 0.36, 0.12, 0.36, 0.12, 0.2, 0.08, 0.2], '#3a3a44', 0.035);
+    poly(c, [0.04, 0.12, 0.32, 0.12, 0.36, 0.06, 0.0, 0.06], '#5a5a66', 0.03);
+    c.save(); c.translate(0.2, 0.02); c.rotate(-0.8 + Math.max(0, Math.sin(a.t * 2.5)) * 0.6); S.weapon(c, 'hammer', 0); c.restore();
+  };
+  O.event = (c, a, e) => (EV[e && e.event] || EV.statue)(c, a, e);
+  O.shrineUsed = O.shrine;
+
   // ================================================================ item & skill icons (data URLs)
   const iconCache = {};
   function mkCanvas(n) { const cv = document.createElement('canvas'); cv.width = n; cv.height = n; return cv; }
@@ -643,6 +881,13 @@
     (CORE_GLYPH[core] || CORE_GLYPH.bolt)(c);
     c.restore();
     return (iconCache[key] = cv.toDataURL());
+  };
+  const imgCache = {};
+  S.iconImg = function (it) {
+    const url = S.itemIcon(it);
+    let im = imgCache[url];
+    if (!im) { im = new Image(); im.src = url; imgCache[url] = im; }
+    return im.complete ? im : null;
   };
   S.itemIcon = function (it) {
     const key = it.kind + (it.base || '') + (it.core || '') + (it.sup || '') + it.rarity + (it.leg || '');

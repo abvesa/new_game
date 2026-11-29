@@ -2,20 +2,33 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08060b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="深淵刻印">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>深淵刻印 · Sigil of the Abyss</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <div id="main">
-    <canvas id="cv"></canvas>
-    <div id="hud"></div>
-    <div id="toasts"></div>
-    <div id="aimbar"></div>
+    <div id="mtop"></div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="hud"></div>
+      <div id="toasts"></div>
+      <div id="aimbar"></div>
+    </div>
+    <div id="mbar"></div>
   </div>
   <aside id="side"></aside>
 </div>
+<div id="inspect" class="hidden"></div>
 <div id="tip"></div>
 <div id="menu"></div>
 <div id="modal" class="hidden"></div>
@@ -31,6 +44,7 @@
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/mobile.js"></script>
 <script>G.UI.init();</script>
 </body>
 </html>

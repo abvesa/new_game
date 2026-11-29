@@ -67,7 +67,8 @@
     setTimeout(() => el.classList.add('out'), (ms || 4200));
     setTimeout(() => el.remove(), (ms || 4200) + 600);
     const all = $('#toasts').children;
-    if (all.length > 5) all[0].remove();
+    const cap = UI.mobile ? 3 : 5;
+    while (all.length > cap) all[0].remove();
   };
   function showTip(html, x, y) {
     const tip = $('#tip');
@@ -193,7 +194,7 @@
     const pct = Math.max(0, P.hp / P.mhp * 100);
     void pct;
     let h = `<div class="sec top"><div class="toprow">
-      <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas id="orb" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
+      <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas class="orbcv" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
       <div class="topinfo">
       <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><button class="iconbtn" data-act="settings" title="音效設定">♪</button></div>
       <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span></div>
@@ -205,7 +206,7 @@
         <span class="chip fx" data-tip="effects">效果</span>
       </div></div></div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
     </div>`;
-    h += '<div class="sec"><h4>技能 <small>按 1–4 瞄準，再點擊施放</small></h4>';
+    h += `<div class="sec"><h4>技能 <small>${UI.mobile ? '點擊技能可瞄準・長按查看' : '按 1–4 瞄準，再點擊施放'}</small></h4>`;
     st.inv.skills.forEach((t, i) => {
       if (!t) { h += `<div class="skill empty" data-tip="skill:${i}"><span class="key">${i + 1}</span><span class="nm dim">（空）</span></div>`; return; }
       const c = G.CORES[t.core];
@@ -232,10 +233,12 @@
     h += '</div></div>';
     if (st.boons.length) h += `<div class="sec"><h4>祝福</h4><div class="boons">${st.boons.map((b) => `<span class="boon" data-tip="boon:${b}">${G.BOONS[b].name}</span>`).join('')}</div></div>`;
     h += '<div class="sec log" id="log">' + st.log.slice(-40).map((l) => `<div class="l lc-${l.c}">${esc(l.m)}</div>`).join('') + '</div>';
+    if (UI.mobile) h = `<div class="sheet-head" data-act="closesheet"><span>背包與裝備</span><b>✕</b></div>` + h;
     const side = $('#side');
     side.innerHTML = h;
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
     UI.renderHud();
+    if (UI.renderMobile) UI.renderMobile();
   };
   UI.renderHud = function () {
     const st = UI.st; if (!st) return;
@@ -687,8 +690,12 @@
       opts.push(['卸下到背包', () => G.unequipTablet(st, idx)]);
     }
     const menu = $('#menu');
-    menu.innerHTML = opts.map((o, i) => `<div class="mi ${o[1] ? '' : 'dis'} ${o[2] || ''}" data-i="${i}">${esc(o[0])}</div>`).join('');
+    menu.classList.toggle('msheet', !!UI.mobile);
+    const detail = UI.mobile ? `<div class="mi-detail">${src === 'bag' ? UI.tipFor('bag:' + idx) : src === 'gear' ? UI.tipFor('gear:' + idx) : UI.tipFor('skill:' + idx)}</div>` : '';
+    menu.innerHTML = detail + opts.map((o, i) => `<div class="mi ${o[1] ? '' : 'dis'} ${o[2] || ''}" data-i="${i}">${esc(o[0])}</div>`).join('');
+    if (UI.mobile) menu.innerHTML += '<div class="mi mi-close" data-i="-1">關閉</div>';
     menu.style.display = 'block';
+    if (UI.mobile) { menu.style.left = ''; menu.style.top = ''; menu.onclick = (e) => { const el = e.target.closest('.mi'); if (!el) return; menu.style.display = 'none'; const o = opts[+el.dataset.i]; if (o && o[1]) UI.invOp(o[1]); }; showTip(null); return; }
     const r = menu.getBoundingClientRect();
     let x = ev.clientX, y = ev.clientY;
     if (x + r.width > window.innerWidth) x = window.innerWidth - r.width - 6;
@@ -766,7 +773,8 @@
     G.R.snap(UI.st);
     UI.saveRun(); UI.renderSide();
     UI.music();
-    UI.hint('start', '<b>歡迎來到深淵。</b>這是一個回合制遊戲：你行動一次，敵人才行動一次。<br>按 <b>1–4</b> 瞄準技能，滑鼠指向會<b>預覽結果</b>，點擊施放。按 <b>?</b> 查看完整說明。');
+    if (UI.mobile) UI.hint('start_m', '<b>歡迎來到深淵。</b>回合制：你行動一次，敵人才行動一次。<br><b>滑動</b>移動一步・<b>點相鄰格</b>移動或攻擊・<b>點遠處</b>自動前往・<b>長按</b>查看任何東西。<br>點技能 → 點目標看<b>預覽</b> → 再點一次施放。');
+    else UI.hint('start', '<b>歡迎來到深淵。</b>這是一個回合制遊戲：你行動一次，敵人才行動一次。<br>按 <b>1–4</b> 瞄準技能，滑鼠指向會<b>預覽結果</b>，點擊施放。按 <b>?</b> 查看完整說明。');
   };
   UI.continueRun = function () {
     try { UI.st = JSON.parse(localStorage.getItem(RUN_KEY)); } catch (e) { UI.st = null; }
@@ -832,7 +840,10 @@
       <p>・裝備詞綴大多是<b>規則</b>而不是數值。數值很小、上限很低：深處的敵人不會被數值碾壓，只會被聰明的組合擊敗。</p>
       <p>・階梯處可以選擇下一層的道路：<b>變異</b>越多，戰利品越好。第 10 層之後是沒有盡頭的<b>無盡深淵</b>。</p>
       <p>・死亡後獲得<b>記憶碎片</b>，在聖所解鎖新的起源、符文與傳奇（更多選擇，而非更強）。發現新的連鎖反應也會獲得碎片。</p>
-      <h3>操作</h3>
+      <h3>手機操作</h3>
+      <p>在畫面上<b>滑動</b>：朝該方向走一步（8 方向）。<b>點相鄰格</b>：移動或攻擊。<b>點遠處</b>：自動前往。<b>長按</b>任何格子、技能、物品：查看說明。</p>
+      <p>技能：點下方技能鍵 → 點目標（或往目標方向滑動）會顯示預覽 → <b>再點一次同一目標</b>或按「施放」。底部還有等待、血瓶、回溯、自動探索與背包。可以「加入主畫面」以全螢幕直式遊玩，並支援離線。</p>
+      <h3>鍵盤操作</h3>
       <p>移動：WASD / 方向鍵 / 數字鍵盤，斜向 Q E Z C。撞向敵人＝近戰攻擊。滑鼠點擊相鄰格移動，點擊遠處自動前往。</p>
       <p>1–4 瞄準技能（再按一次或點擊施放）・空白鍵 等待・F 血瓶・R 回溯一回合・X 自動探索・M 地圖・Esc 取消</p>
       <p>戰鬥中更換裝備或符文會花費一回合。</p>
@@ -882,17 +893,13 @@
       case 'm': UI.showMap = !UI.showMap; break;
       case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
-      case 'escape': UI.openModal(`<h2>暫停</h2><div class="btns col"><button data-act="close" class="primary">繼續遊戲</button><button data-act="settings">音效設定</button><button data-act="help">遊戲說明</button><button data-act="quit">儲存並返回標題</button><button data-act="abandon" class="dangerbtn">放棄這次冒險</button></div>`, (act) => {
-        if (act === 'help') UI.openModal(UI.helpHTML(), () => {}, { wide: true });
-        if (act === 'settings') UI.openSettings();
-        if (act === 'quit') { UI.saveRun(); UI.showTitle(); }
-        if (act === 'abandon') { st.over = true; UI.closeModal(); UI.onDeath(); }
-      }); break;
+      case 'escape': UI.openPause(); break;
     }
     if (e.code === 'Numpad5') UI.doAct({ t: 'wait' });
   }
 
   function onMouseMove(e) {
+    if (Date.now() - (UI.lastTouch || 0) < 900) return;
     UI.mouse.x = e.clientX; UI.mouse.y = e.clientY;
     const st = UI.st;
     if (!st || UI.modal) return;
@@ -925,6 +932,7 @@
     }
   }
   function onCanvasClick(e) {
+    if (Date.now() - (UI.lastTouch || 0) < 900) return;
     const st = UI.st;
     if (!st || UI.modal || st.over) return;
     $('#menu').style.display = 'none';
@@ -949,10 +957,12 @@
   // Diablo-style health orb
   let orbT = 0;
   UI.drawOrb = function () {
-    const cvs = document.getElementById('orb');
-    if (!cvs || !UI.st) return;
-    const c = cvs.getContext('2d'), P = G.P(UI.st), n = cvs.width, r = n / 2 - 4;
+    if (!UI.st) return;
     orbT += 0.03;
+    for (const cvs of document.querySelectorAll('canvas.orbcv')) { if (cvs.offsetParent) drawOrbOn(cvs); }
+  };
+  function drawOrbOn(cvs) {
+    const c = cvs.getContext('2d'), P = G.P(UI.st), n = cvs.width, r = n / 2 - 4;
     c.clearRect(0, 0, n, n);
     c.save(); c.beginPath(); c.arc(n / 2, n / 2, r, 0, 7); c.clip();
     c.fillStyle = '#1a0608'; c.fillRect(0, 0, n, n);
@@ -971,7 +981,7 @@
     c.strokeStyle = '#8a6a30'; c.lineWidth = 4; c.beginPath(); c.arc(n / 2, n / 2, r + 1, 0, 7); c.stroke();
     c.strokeStyle = '#2a1a08'; c.lineWidth = 1.5; c.beginPath(); c.arc(n / 2, n / 2, r + 3, 0, 7); c.stroke();
     if (P.block > 0) { c.strokeStyle = 'rgba(122,184,255,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(n / 2, n / 2, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.min(1, P.block / 8) * Math.PI * 2); c.stroke(); }
-  };
+  }
   // animated title backdrop
   const tparts = [];
   let tT = 0;
@@ -1027,6 +1037,7 @@
     cv.addEventListener('click', onCanvasClick);
     cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (UI.aim) UI.cancelAim(); });
     document.addEventListener('mouseover', (e) => {
+      if (UI.mobile) { showTip(null); return; }
       const el = e.target.closest && e.target.closest('[data-tip]');
       if (!el || !UI.st) { if (!e.target.closest || !e.target.closest('#cv')) showTip(null); return; }
       const h = UI.tipFor(el.dataset.tip);
@@ -1042,6 +1053,8 @@
       const el = e.target.closest('[data-act]'); if (!el || !UI.st || UI.modal) return;
       const act = el.dataset.act;
       if (act === 'settings') { UI.openSettings(); return; }
+      if (act === 'closesheet') { UI.closeSheet(); return; }
+      if (act === 'skill' && UI.mobile) UI.closeSheet();
       if (act === 'sock') { e.stopPropagation(); const i = +el.dataset.i, j = +el.dataset.j; if (UI.st.inv.skills[i].sockets[j]) UI.invOp(() => G.unsocket(UI.st, i, j)); return; }
       if (act === 'skill') UI.startAim(+el.dataset.i);
       if (act === 'bag') UI.itemMenu('bag', +el.dataset.i, e);
@@ -1081,6 +1094,7 @@
       }
     });
     UI.showTitle();
+    if (UI.initMobile) UI.initMobile();
     const frame = () => {
       if (G.FX.length) {
         const evs = G.FX.splice(0, G.FX.length);

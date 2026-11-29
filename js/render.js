@@ -8,6 +8,7 @@
     cv = canvas; ctx = cv.getContext('2d');
     R.resize();
     window.addEventListener('resize', R.resize);
+    if (window.ResizeObserver) new ResizeObserver(() => R.resize()).observe(cv.parentElement);
   };
   R.resize = function () {
     const r = cv.parentElement.getBoundingClientRect();
@@ -15,7 +16,7 @@
     W = Math.max(200, r.width); H = Math.max(200, r.height);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    R.ts = Math.max(30, Math.min(54, Math.floor(Math.min(W / 21, H / 15))));
+    R.ts = R.mobile ? Math.max(34, Math.min(64, Math.floor(Math.min(W / 9.5, H / 13)))) : Math.max(30, Math.min(54, Math.floor(Math.min(W / 21, H / 15))));
   };
   R.toTile = function (mx, my) {
     const ts = R.ts;
@@ -67,7 +68,7 @@
         text(ev.x, ev.y, '-' + ev.n, ev.pl ? '#ff4040' : '#ffd0a0', ev.n >= 3 || ev.pl);
         part(ev.x, ev.y, ev.pl ? '#ff3030' : '#ff9060', 6 + ev.n * 2, 2.2, 0.35, 0.07);
         R.flash[ev.id] = 0.18;
-        if (ev.pl) { R.hurt = 0.5; R.shake = Math.max(R.shake, 4 + ev.n); }
+        if (ev.pl) { R.hurt = 0.5; R.shake = Math.max(R.shake, 4 + ev.n); if (R.mobile && navigator.vibrate) navigator.vibrate(Math.min(80, 25 + ev.n * 10)); }
         break;
       case 'heal': text(ev.x, ev.y, '+' + ev.n, '#70ff90'); part(ev.x, ev.y, '#70ff90', 8, 1, 0.6, 0.06, 1); break;
       case 'text': text(ev.x, ev.y, ev.t, ev.c); break;
@@ -485,93 +486,20 @@
     ctx.restore();
   }
   function drawObj(e, X, Y, d) {
-    const ts = R.ts;
-    const shadow = (w) => { ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(X, Y + ts * 0.3, ts * w, ts * 0.1, 0, 0, 7); ctx.fill(); };
-    const barrel = (body, band, mark) => {
-      shadow(0.28);
-      ctx.fillStyle = body; ctx.fillRect(X - ts * 0.24, Y - ts * 0.3, ts * 0.48, ts * 0.6);
-      ctx.fillStyle = band; ctx.fillRect(X - ts * 0.24, Y - ts * 0.18, ts * 0.48, ts * 0.06); ctx.fillRect(X - ts * 0.24, Y + ts * 0.12, ts * 0.48, ts * 0.06);
-      ctx.fillStyle = mark; ctx.font = `bold ${ts * 0.3}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', X, Y - 1);
-    };
-    switch (e.type) {
-      case 'barrel': barrel('#7a3a1a', '#4a2410', '#ff6a2a'); return;
-      case 'gasBarrel': barrel('#4a6a22', '#2a3a10', '#c8ff60'); return;
-      case 'frostBarrel': barrel('#2a5a7a', '#183448', '#c8f0ff'); return;
-      case 'sporePod': {
-        shadow(0.24);
-        const p = 1 + 0.06 * Math.sin(time * 3 + e.id);
-        ctx.fillStyle = '#7a4aa0'; ctx.beginPath(); ctx.ellipse(X, Y, ts * 0.26 * p, ts * 0.3 * p, 0, 0, 7); ctx.fill();
-        ctx.fillStyle = 'rgba(220,180,255,0.7)'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(X + Math.cos(i * 1.7) * ts * 0.12, Y + Math.sin(i * 1.7) * ts * 0.14, 2.5, 0, 7); ctx.fill(); }
-        return;
-      }
-      case 'brazier': {
-        shadow(0.22);
-        ctx.fillStyle = '#5a4a3a'; ctx.fillRect(X - ts * 0.05, Y - ts * 0.05, ts * 0.1, ts * 0.32);
-        ctx.fillStyle = '#7a6040'; ctx.beginPath(); ctx.moveTo(X - ts * 0.24, Y - ts * 0.12); ctx.lineTo(X + ts * 0.24, Y - ts * 0.12); ctx.lineTo(X + ts * 0.14, Y + ts * 0.04); ctx.lineTo(X - ts * 0.14, Y + ts * 0.04); ctx.fill();
-        const fh = ts * (0.25 + 0.06 * Math.sin(time * 10 + e.id));
-        const g = ctx.createLinearGradient(0, Y - ts * 0.12, 0, Y - ts * 0.12 - fh);
-        g.addColorStop(0, 'rgba(255,120,30,0.95)'); g.addColorStop(1, 'rgba(255,230,120,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X - ts * 0.16, Y - ts * 0.12); ctx.quadraticCurveTo(X, Y - ts * 0.12 - fh * 1.8, X + ts * 0.16, Y - ts * 0.12); ctx.fill();
-        return;
-      }
-      case 'boulder': {
-        shadow(0.32);
-        const g = ctx.createRadialGradient(X - ts * 0.1, Y - ts * 0.12, 2, X, Y, ts * 0.36);
-        g.addColorStop(0, '#b8a890'); g.addColorStop(1, '#5a4c3a');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, ts * 0.34, 0, 7); ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X - ts * 0.15, Y - ts * 0.05); ctx.lineTo(X + ts * 0.05, Y + ts * 0.1); ctx.stroke();
-        return;
-      }
-      case 'tesla': {
-        shadow(0.22);
-        ctx.fillStyle = '#6a5a30'; ctx.fillRect(X - ts * 0.12, Y - ts * 0.1, ts * 0.24, ts * 0.4);
-        ctx.fillStyle = '#b09040'; for (let i = 0; i < 3; i++) ctx.fillRect(X - ts * 0.18, Y - ts * 0.05 + i * ts * 0.1, ts * 0.36, ts * 0.04);
-        const on = !e.cd;
-        ctx.fillStyle = on ? `rgba(255,240,140,${0.7 + 0.3 * Math.sin(time * 8 + e.id)})` : '#5a5040';
-        ctx.beginPath(); ctx.arc(X, Y - ts * 0.22, ts * 0.12, 0, 7); ctx.fill();
-        if (on && Math.random() < 0.08) R.bolts.push({ x1: e.x, y1: e.y - 0.22, x2: e.x + (Math.random() - 0.5) * 0.8, y2: e.y - 0.5 - Math.random() * 0.3, life: 0.1, max: 0.1, c: '#fff6a0' });
-        return;
-      }
+    const ts = R.ts, f = G.SPR.O[e.type];
+    if (d.interact && !e.used) {
+      const pz = 0.5 + 0.5 * Math.sin(time * 3 + e.id);
+      ctx.strokeStyle = hexA(d.color, 0.35 + 0.35 * pz); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(X, Y + ts * 0.38, ts * 0.42, ts * 0.14, 0, 0, 7); ctx.stroke();
     }
-    const glow = 0.3 + 0.2 * Math.sin(time * 2.5 + e.id);
-    if (!e.used) {
-      const grd = ctx.createRadialGradient(X, Y, 2, X, Y, ts * 0.7);
-      grd.addColorStop(0, hexA(d.color, glow)); grd.addColorStop(1, hexA(d.color, 0));
-      ctx.fillStyle = grd; ctx.fillRect(X - ts, Y - ts, ts * 2, ts * 2);
-    }
-    ctx.globalAlpha = e.used ? 0.4 : 1;
-    if (e.type === 'chest') {
-      ctx.fillStyle = '#5a3a14'; ctx.fillRect(X - ts * 0.32, Y - ts * 0.18, ts * 0.64, ts * 0.42);
-      ctx.fillStyle = '#7a5020'; ctx.fillRect(X - ts * 0.32, Y - ts * 0.3, ts * 0.64, ts * 0.16);
-      ctx.strokeStyle = '#e8b850'; ctx.lineWidth = 2; ctx.strokeRect(X - ts * 0.32, Y - ts * 0.3, ts * 0.64, ts * 0.54);
-      ctx.fillStyle = '#e8b850'; ctx.fillRect(X - 3, Y - ts * 0.12, 6, 8);
-    } else if (e.type === 'shrine') {
-      ctx.fillStyle = '#1a2a3a'; ctx.beginPath(); ctx.moveTo(X, Y - ts * 0.4); ctx.lineTo(X + ts * 0.3, Y); ctx.lineTo(X, Y + ts * 0.4); ctx.lineTo(X - ts * 0.3, Y); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = d.color; ctx.beginPath(); ctx.arc(X, Y, ts * 0.08 + glow * 3, 0, 7); ctx.fill();
-    } else if (e.type === 'cage') {
-      ctx.fillStyle = 'rgba(40,60,40,0.8)'; ctx.fillRect(X - ts * 0.3, Y - ts * 0.34, ts * 0.6, ts * 0.64);
-      ctx.fillStyle = '#80e8a0'; ctx.font = `bold ${ts * 0.36}px Georgia`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('@', X, Y);
-      ctx.strokeStyle = '#a09070'; ctx.lineWidth = 2;
-      for (let i = 0; i < 5; i++) { const bx = X - ts * 0.3 + i * ts * 0.15; ctx.beginPath(); ctx.moveTo(bx, Y - ts * 0.34); ctx.lineTo(bx, Y + ts * 0.3); ctx.stroke(); }
-      ctx.strokeRect(X - ts * 0.3, Y - ts * 0.34, ts * 0.6, ts * 0.64);
-    } else if (e.type === 'fountain') {
-      ctx.fillStyle = '#3a4a5a'; ctx.beginPath(); ctx.ellipse(X, Y + ts * 0.1, ts * 0.34, ts * 0.18, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = e.used ? '#2a3a4a' : '#5aa8e8'; ctx.beginPath(); ctx.ellipse(X, Y + ts * 0.08, ts * 0.26, ts * 0.12, 0, 0, 7); ctx.fill();
-      if (!e.used) { ctx.fillStyle = 'rgba(200,240,255,0.8)'; ctx.fillRect(X - 1.5, Y - ts * 0.3, 3, ts * 0.35); }
-    } else if (e.type === 'bell') {
-      ctx.fillStyle = '#8a6a30'; ctx.beginPath(); ctx.moveTo(X - ts * 0.26, Y + ts * 0.22); ctx.quadraticCurveTo(X - ts * 0.22, Y - ts * 0.32, X, Y - ts * 0.32); ctx.quadraticCurveTo(X + ts * 0.22, Y - ts * 0.32, X + ts * 0.26, Y + ts * 0.22); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#e0c080'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#e0c080'; ctx.beginPath(); ctx.arc(X, Y + ts * 0.25, 3, 0, 7); ctx.fill();
-    } else {
-      ctx.fillStyle = '#1e1a24'; ctx.beginPath(); ctx.arc(X, Y, ts * 0.34, 0, 7); ctx.fill();
-      ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = d.color; ctx.font = `bold ${ts * 0.42}px Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(e.type === 'merchant' ? '$' : (e.event === 'forge' ? '⚒' : '?'), X, Y + 1);
-    }
-    ctx.globalAlpha = 1;
+    if (!f) return;
+    ctx.save();
+    ctx.translate(X, Y);
+    if (e.used) ctx.globalAlpha = 0.55;
+    ctx.scale(ts * 1.08, ts * 1.08);
+    try { f(ctx, { t: time + e.id * 0.5, ex: e.x, ey: e.y, step: 0, atk: 0 }, e); } catch (err) { /* ignore */ }
+    ctx.restore();
   }
-
   function tileRect(x, y, fill, stroke, lw, inset, dash) {
     const ts = R.ts, i = inset || 2;
     const X = sx(x) - ts / 2 + i, Y = sy(y) - ts / 2 + i;
@@ -697,8 +625,11 @@
         bg.addColorStop(0, hexA(c, 0)); bg.addColorStop(1, hexA(c, 0.35 + 0.1 * Math.sin(time * 3)));
         ctx.fillStyle = bg; ctx.fillRect(X - ts * 0.12, Y - ts * 1.6, ts * 0.24, ts * 1.6);
       }
-      ctx.fillStyle = '#100c14'; ctx.strokeStyle = c; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(X, Y - ts * 0.2); ctx.lineTo(X + ts * 0.18, Y); ctx.lineTo(X, Y + ts * 0.2); ctx.lineTo(X - ts * 0.18, Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const im = G.SPR.iconImg(g.item);
+      const bobY = Math.sin(time * 2 + g.x) * ts * 0.03;
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(X, Y + ts * 0.22, ts * 0.22, ts * 0.07, 0, 0, 7); ctx.fill();
+      if (im) ctx.drawImage(im, X - ts * 0.32, Y - ts * 0.34 + bobY, ts * 0.64, ts * 0.64);
+      else { ctx.fillStyle = '#100c14'; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, Y - ts * 0.2); ctx.lineTo(X + ts * 0.18, Y); ctx.lineTo(X, Y + ts * 0.2); ctx.lineTo(X - ts * 0.18, Y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
     for (const p of st.pending) {
       const rock = p.k === 'rock';
@@ -1012,9 +943,10 @@
 
   function drawMinimap(st, vis, big) {
     const m = st.map, P = G.P(st);
-    const cs = big ? Math.floor(Math.min((W - 80) / m.w, (H - 80) / m.h)) : 3;
+    const cs = big ? Math.floor(Math.min((W - 30) / m.w, (H - 80) / m.h)) : (R.mobile ? 2 : 3);
     const mw = m.w * cs, mh = m.h * cs;
     const ox = big ? (W - mw) / 2 : W - mw - 12, oy = big ? (H - mh) / 2 : 12;
+    if (R.mobile && !big) { R.mm = null; }
     ctx.fillStyle = big ? 'rgba(5,4,8,0.92)' : 'rgba(5,4,8,0.6)';
     ctx.fillRect(ox - 4, oy - 4, mw + 8, mh + 8);
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
