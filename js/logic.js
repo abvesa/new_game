@@ -231,16 +231,16 @@
     }
     e.dead = true; e.hp = 0; e.intent = null;
     const x = e.x, y = e.y, byP = src.by === 'player';
-    if (e.kind === 'obj') { G.emit('die', { x, y, color: d.color }); G.objBurst(st, e, src); return; }
+    if (e.kind === 'obj') { G.emit('die', { x, y, color: d.color, id: e.id, ekind: 'obj', etype: e.type }); G.objBurst(st, e, src); return; }
     if (e.kind === 'ally') {
-      G.emit('die', { x, y, color: d.color });
+      G.emit('die', { x, y, color: d.color, id: e.id, ekind: 'ally', etype: e.type });
       if (e.type === 'decoy' && e.sk) G.decoyBurst(st, e);
       else G.log(st, `${d.name}倒下了。`, 'bad');
       return;
     }
     // ---- enemy died
     st.stats.kills++;
-    G.emit('die', { x, y, color: d.color, big: !!d.boss });
+    G.emit('die', { x, y, color: d.color, big: !!d.boss, id: e.id, ekind: 'enemy', etype: e.type });
     if (src.charmed) G.combo(st, 'charmkill', x, y);
     if (!d.boss && !d.small && src.kind !== 'fall') { st.corpses.push({ type: e.type, x, y }); if (st.corpses.length > 12) st.corpses.shift(); }
     if (byP) {
@@ -745,6 +745,7 @@
       st.inv.bag[slot] = g.item;
       st.ground.splice(i, 1);
       G.log(st, `拾取：${G.itemName(g.item)}`, 'r' + g.item.rarity);
+      G.emit('pickup', { x: P.x, y: P.y, r: g.item.rarity });
       G.discoverItem(g.item);
     }
   };
@@ -861,6 +862,7 @@
     const mm = G.mod(st, 'momentum');
     if (mm) st.momentum = Math.min(mm, (st.momentum || 0) + 1);
     G.stepTo(st, P, nx, ny, { by: 'env' }, false);
+    G.emit('step', { x: P.x, y: P.y, tile: G.tile(st, P.x, P.y), dir });
     if (G.leg(st, 'frostStep') && !P.dead) for (const [ddx, ddy] of D) if (G.tile(st, P.x + ddx, P.y + ddy) === T.WATER) G.freezeTile(st, P.x + ddx, P.y + ddy);
     return { ok: true, moved: true };
   };
@@ -1127,6 +1129,7 @@
     const g = Math.round((8 + st.depth * 3 + G.ri(st, 0, 10)) * (1 + G.mod(st, 'goldMul') * 0.25));
     st.gold += g;
     G.emit('gold', { x: o.x, y: o.y, n: g });
+    G.emit('chest', { x: o.x, y: o.y });
     G.log(st, `你打開了寶箱，獲得 ${g} 金幣。`, 'good');
     G.cleanup(st);
   };
@@ -1142,6 +1145,7 @@
     if (o.used) return false;
     if (d.interact === 'bell') {
       o.used = true;
+      G.emit('bell', { x: o.x, y: o.y });
       G.emit('boom', { x: o.x, y: o.y, r: 4, ring: true, c: '#e0c080' });
       G.emit('shake', { n: 6 });
       for (const e of st.ents) {

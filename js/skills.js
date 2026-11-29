@@ -652,6 +652,8 @@
     const P = G.P(st);
     G.log(st, `施放【${c.name}】`, 'skill');
     if (s.sacrifice) { G.damage(st, P, 2, { by: 'env', kind: 'sacrifice' }); if (P.dead) return true; }
+    const el = s.fire ? 'fire' : s.frost ? 'frost' : s.storm ? 'storm' : s.poison ? 'poison' : s.bleed ? 'bleed' : s.void ? 'void' : s.earth ? 'earth' : null;
+    G.emit('skill', { core: s.core, el, c: G.skillColor(s), x: P.x, y: P.y });
     c.run(st, s, tg);
     if (s.echo && !P.dead) c.run(st, s, tg);
     st.castCount = (st.castCount || 0) + 1;

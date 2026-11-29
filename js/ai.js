@@ -553,7 +553,7 @@
       }
       case 'line': {
         const r = G.traceLine(st, e.x, e.y, it.dir, it.range, e, false);
-        G.emit('eproj', { x0: e.x, y0: e.y, x1: r.x, y1: r.y, c: d.color, fx: it.fx });
+        G.emit('eproj', { x0: e.x, y0: e.y, x1: r.x, y1: r.y, c: d.color, fx: it.fx, id: e.id });
         if (it.fx === 'chill') for (const [px, py] of r.path) if (G.tile(st, px, py) === T.WATER) G.freezeTile(st, px, py);
         if (r.ents[0]) G.enemyHit(st, e, r.ents[0], it.dmg, it.fx, r.dir);
         break;
@@ -561,7 +561,7 @@
       case 'multi': {
         for (const dir of it.dirs) {
           const r = G.traceLine(st, e.x, e.y, dir, it.range, e, it.pierce);
-          G.emit('eproj', { x0: e.x, y0: e.y, x1: r.x, y1: r.y, c: d.color, beam: true });
+          G.emit('eproj', { x0: e.x, y0: e.y, x1: r.x, y1: r.y, c: d.color, beam: true, id: e.id });
           for (const t of r.ents) G.enemyHit(st, e, t, it.dmg, it.fx, r.dir);
         }
         break;
@@ -590,6 +590,9 @@
         break;
       }
       case 'lob': {
+        const lc = it.fx === 'water' ? '#4ab0a0' : it.fx === 'poison' ? '#a0e040' : it.fx === 'lightning' ? '#f4e870' : it.fx === 'shell' ? '#e0a868' : '#ff8a3a';
+        if (it.fx !== 'lightning') G.emit('lob', { x0: e.x, y0: e.y, x1: it.tiles[0][0], y1: it.tiles[0][1], c: lc });
+        G.emit('eattack', { id: e.id, x: e.x, y: e.y, dir: G.snapDir(it.tiles[0][0] - e.x, it.tiles[0][1] - e.y) });
         for (const [x, y] of it.tiles) {
           const col = it.fx === 'water' ? '#4ab0a0' : it.fx === 'poison' ? '#a0e040' : it.fx === 'lightning' ? '#f4e870' : it.fx === 'shell' ? '#e0a868' : '#ff8a3a';
           G.emit('boom', { x, y, r: 0, c: col });

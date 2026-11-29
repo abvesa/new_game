@@ -7,7 +7,7 @@
   const META_KEY = 'sigil_meta_v1', RUN_KEY = 'sigil_run_v2';
 
   // ================================================================ meta
-  UI.defaultMeta = () => ({ shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {} });
+  UI.defaultMeta = () => ({ settings: { master: 0.8, music: 0.55, sfx: 0.8, mute: false }, shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {} });
   UI.loadMeta = function () {
     let m = null;
     try { m = JSON.parse(localStorage.getItem(META_KEY)); } catch (e) { m = null; }
@@ -49,7 +49,8 @@
     let desc = src.desc;
     if (typeof desc === 'function') desc = '';
     if (kind === 'combos') UI.toast(`<b>新連鎖反應：</b><span class="hl">${esc(src.name)}</span> <span class="gain">+${gain}</span>${desc ? `<div class="sub">${esc(desc)}</div>` : ''}`, 'combo', 5000);
-    else UI.toast(`<span class="dim">發現${KIND_NAMES[kind]}</span> <span class="hl">${esc(src.name)}</span> <span class="gain">+${gain}</span>`, 'mini', 2600);
+    else G.A.play('discover');
+    if (kind !== 'combos') UI.toast(`<span class="dim">發現${KIND_NAMES[kind]}</span> <span class="hl">${esc(src.name)}</span> <span class="gain">+${gain}</span>`, 'mini', 2600);
   };
   UI.hint = function (id, html) {
     if (UI.meta.hints[id]) return;
@@ -85,19 +86,19 @@
     if (!it) return '';
     if (it.kind === 'support') {
       const s = G.SUPPORTS[it.sup];
-      return `<div class="tt-name" style="color:${s.color}">${esc(s.name)}符文</div><div class="tt-sub">支援符文${s.req ? '・限：' + G.REQ_NAMES[s.req] : '・適用所有技能'}</div><div class="tt-body">${esc(s.desc)}</div><div class="tt-hint">點擊後選擇要鑲嵌的技能石板</div>`;
+      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${s.color}">${esc(s.name)}符文</div><div class="tt-sub">支援符文${s.req ? '・限：' + G.REQ_NAMES[s.req] : '・適用所有技能'}</div><div class="tt-body">${esc(s.desc)}</div><div class="tt-hint">點擊後選擇要鑲嵌的技能石板</div>`;
     }
     if (it.kind === 'tablet') {
       const c = G.CORES[it.core], s = G.buildSkill(st, it);
       const socks = it.sockets.map((sp) => sp ? `<span style="color:${G.SUPPORTS[sp].color}">◆ ${G.SUPPORTS[sp].name}</span>${G.supValid(sp, it.core) ? '' : ' <span class="bad">（此技能無效）</span>'}` : '<span class="dim">◇ 空插槽</span>').join('<br>');
-      return `<div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}技能石板・${c.target === 'dir' ? '方向' : c.target === 'tile' ? '指定格子' : '自身'}</div>` +
+      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}技能石板・${c.target === 'dir' ? '方向' : c.target === 'tile' ? '指定格子' : '自身'}</div>` +
         `<div class="tt-body">${esc(c.desc(s))}</div><div class="tt-stats">冷卻 ${s.cd} 回合${s.range && c.target !== 'self' ? `・射程 ${s.range}` : ''}${it.cdLeft ? `・<span class="warn">剩餘冷卻 ${it.cdLeft}</span>` : ''}</div><div class="tt-socks">${socks}</div>`;
     }
     const L = it.leg ? G.LEGENDS[it.leg] : null;
     let base = '';
     if (it.kind === 'weapon') base = (G.WEAPONS[it.base] || G.FIST).desc;
     else if (it.kind === 'armor') base = `最大生命 +${G.ARMORS[it.base].hp}`;
-    let h = `<div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}${G.SLOT_NAMES[it.kind]}${it.rarity >= 2 || it.leg ? '・' + G.baseName(it) : ''}</div>`;
+    let h = `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}${G.SLOT_NAMES[it.kind]}${it.rarity >= 2 || it.leg ? '・' + G.baseName(it) : ''}</div>`;
     if (base) h += `<div class="tt-base">${esc(base)}</div>`;
     if (L) h += `<div class="tt-leg">${esc(L.desc)}</div>`;
     if (it.affixes.length) h += '<div class="tt-aff">' + it.affixes.map((a) => '・' + esc(G.AFFIXES[a.k].t(a.v))).join('<br>') + '</div>';
@@ -190,16 +191,19 @@
     const P = G.P(st);
     const need = Math.max(2, 4 - G.mod(st, 'flaskKills'));
     const pct = Math.max(0, P.hp / P.mhp * 100);
-    let h = `<div class="sec top">
-      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><span class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層</span></div>
-      <div class="bar hp"><div class="fill" style="width:${pct}%"></div><span>生命 ${P.hp} / ${P.mhp}</span></div>
+    void pct;
+    let h = `<div class="sec top"><div class="toprow">
+      <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas id="orb" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
+      <div class="topinfo">
+      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><button class="iconbtn" data-act="settings" title="音效設定">♪</button></div>
+      <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span></div>
       <div class="chips">
         <span class="chip blk" data-tip="txt:${encodeURIComponent('格擋：在敵人行動時抵擋傷害，你的下回合開始時歸零。')}">格擋 ${P.block}</span>
         <span class="chip flask" data-tip="txt:${encodeURIComponent(`血瓶（F）：回復 ${6 + G.mod(st, 'flaskHeal')} 生命並熄滅燃燒。每擊殺 ${need} 名敵人充能一次。`)}">血瓶 ${st.flask.charges}/${st.flask.max} <small>${st.flask.prog}/${need}</small></span>
         <span class="chip undo" data-tip="txt:${encodeURIComponent('回溯（R）：倒轉回上一回合。每層有限次數。')}">回溯 ${st.undo}</span>
         <span class="chip gold">金幣 ${st.gold}</span>
         <span class="chip fx" data-tip="effects">效果</span>
-      </div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
+      </div></div></div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
     </div>`;
     h += '<div class="sec"><h4>技能 <small>按 1–4 瞄準，再點擊施放</small></h4>';
     st.inv.skills.forEach((t, i) => {
@@ -208,14 +212,14 @@
       const aim = UI.aim && UI.aim.slot === i;
       const cc = G.canCast(st, i);
       h += `<div class="skill ${cc.ok ? 'ready' : 'cd'} ${aim ? 'aim' : ''}" data-act="skill" data-i="${i}" data-tip="skill:${i}">
-        <span class="key">${i + 1}</span><span class="nm" style="color:${G.RCOL[t.rarity]}">${esc(c.name)}</span>
+        <span class="key">${i + 1}</span><img class="sicon" src="${G.SPR.coreIcon(t.core, t.rarity)}"><span class="nm" style="color:${G.RCOL[t.rarity]}">${esc(c.name)}</span>
         <span class="socks">${t.sockets.map((s, j) => `<span class="sock ${s ? '' : 'empty'} ${s && !G.supValid(s, t.core) ? 'bad' : ''}" ${s ? `style="background:${G.SUPPORTS[s].color}"` : ''} data-act="sock" data-i="${i}" data-j="${j}" data-tip="sock:${i}:${j}">${s ? esc(G.SUPPORTS[s].name[0]) : ''}</span>`).join('')}</span>
         <span class="cdv">${t.cdLeft ? t.cdLeft : '✓'}</span></div>`;
     });
     h += '</div><div class="sec"><h4>裝備</h4><div class="gear">';
     for (const s of G.GEAR_SLOTS) {
       const it = st.inv.gear[s];
-      h += `<div class="slot ${it ? '' : 'empty'}" data-act="gear" data-s="${s}" data-tip="gear:${s}" ${it ? `style="border-color:${G.RCOL[it.rarity]}"` : ''}><small>${G.SLOT_NAMES[s]}</small><span style="color:${it ? G.RCOL[it.rarity] : '#555'}">${it ? esc(it.name) : '—'}</span></div>`;
+      h += `<div class="slot ${it ? '' : 'empty'}" data-act="gear" data-s="${s}" data-tip="gear:${s}" ${it ? `style="border-color:${G.RCOL[it.rarity]}"` : ''}>${it ? `<img class="gicon" src="${G.SPR.itemIcon(it)}">` : ''}<small>${G.SLOT_NAMES[s]}</small><span style="color:${it ? G.RCOL[it.rarity] : '#555'}">${it ? esc(it.name) : '—'}</span></div>`;
     }
     h += '</div></div>';
     const used = st.inv.bag.filter(Boolean).length;
@@ -223,12 +227,11 @@
     st.inv.bag.forEach((it, i) => {
       if (!it) { h += '<div class="cell empty"></div>'; return; }
       const c = G.itemColor(it);
-      const ic = it.kind === 'support' ? '◆' : it.kind === 'tablet' ? '▤' : it.kind === 'weapon' ? '⚔' : it.kind === 'armor' ? '⛨' : it.kind === 'ring' ? '○' : '◎';
-      h += `<div class="cell" data-act="bag" data-i="${i}" data-tip="bag:${i}" style="border-color:${c}"><span class="ic" style="color:${c}">${ic}</span><span class="cn" style="color:${c}">${esc(it.name)}</span></div>`;
+      h += `<div class="cell r${it.rarity}" data-act="bag" data-i="${i}" data-tip="bag:${i}" style="border-color:${c}"><img class="ic" src="${G.SPR.itemIcon(it)}"></div>`;
     });
     h += '</div></div>';
     if (st.boons.length) h += `<div class="sec"><h4>祝福</h4><div class="boons">${st.boons.map((b) => `<span class="boon" data-tip="boon:${b}">${G.BOONS[b].name}</span>`).join('')}</div></div>`;
-    h += '<div class="sec log" id="log">' + st.log.slice(-40).map((l) => `<div class="l ${l.c}">${esc(l.m)}</div>`).join('') + '</div>';
+    h += '<div class="sec log" id="log">' + st.log.slice(-40).map((l) => `<div class="l lc-${l.c}">${esc(l.m)}</div>`).join('') + '</div>';
     const side = $('#side');
     side.innerHTML = h;
     const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
@@ -290,8 +293,15 @@
     if (P.hp * 2 < P.mhp) UI.hint('lowhp', '<b>生命偏低</b>：按 <b>F</b> 喝血瓶（擊殺敵人會重新充能），或按 <b>R</b> 回溯上一回合重新思考。');
     if (res && res.used && st.onStairs) UI.hint('stairs', '<b>下行階梯</b>：每條道路帶有不同的獎勵與變異。變異越多越危險，但戰利品越好。');
     if (st.inv.bag.some((it) => it && it.kind === 'support')) UI.hint('support', '<b>支援符文</b>：點擊背包中的符文，把它鑲嵌到技能石板的插槽裡。同一顆符文在不同技能上效果完全不同。');
+    UI.music();
     UI.saveRun();
     UI.renderSide();
+  };
+  UI.music = function () {
+    const st = UI.st;
+    if (!st) { G.A.setTheme('title'); G.A.setIntensity(0); return; }
+    G.A.setTheme(st.biome, G.isBossDepth(st.depth));
+    G.A.setIntensity(UI.inCombat() ? 1 : 0);
   };
   UI.invOp = function (fn) {
     const st = UI.st;
@@ -329,6 +339,8 @@
     UI.closeModal();
     R().snap(st);
     UI.saveRun(); UI.renderSide();
+    G.A.play('descend');
+    UI.music();
     if (G.isBossDepth(st.depth)) UI.toast(`<b>首領層</b>：${esc(G.BOSSES[G.bossTypeFor(st.depth)].name)}在等待著你。`, 'bad', 5000);
     if (st.depth > (UI.meta.best.depth || 0)) { UI.meta.best.depth = st.depth; UI.saveMeta(); }
   };
@@ -340,7 +352,7 @@
     if (!st || st.over || UI.modal) return;
     if (UI.aim && UI.aim.slot === slot) { UI.confirmAim(); return; }
     const cc = G.canCast(st, slot);
-    if (!cc.ok) { UI.toast(esc(cc.why)); return; }
+    if (!cc.ok) { UI.toast(esc(cc.why)); G.A.play('deny'); return; }
     UI.stopAuto();
     const tab = st.inv.skills[slot], s = G.buildSkill(st, tab), core = G.CORES[tab.core];
     const P = G.P(st);
@@ -603,6 +615,7 @@
   };
   UI.openVictory = function () {
     const st = UI.st;
+    G.A.play('victory');
     UI.openModal(`<h2 class="gold">深淵之眼閉上了</h2><p class="story">你擊敗了第十層的守門者。<br>傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br><br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？</p>
       <div class="btns"><button data-act="cont" class="primary">繼續深入無盡深淵</button><button data-act="retire">凱旋而歸（結束冒險，額外 +40 記憶碎片）</button></div>`, (act) => {
       if (act === 'cont') { UI.closeModal(); UI.meta.wins++; UI.saveMeta(); }
@@ -630,6 +643,21 @@
       <div class="btns"><button data-act="title" class="primary">返回聖所</button></div>`, (act) => { if (act === 'title') { UI.closeModal(); UI.showTitle(); } }, { closable: false });
   };
 
+  UI.openSettings = function () {
+    const S = UI.meta.settings;
+    const row = (k, label) => `<div class="setrow"><span>${label}</span><input type="range" min="0" max="100" value="${Math.round(S[k] * 100)}" data-set="${k}"><b id="sv-${k}">${Math.round(S[k] * 100)}</b></div>`;
+    UI.openModal(`<h2>音效設定</h2><div class="settings">${row('master', '主音量')}${row('music', '音樂')}${row('sfx', '音效')}
+      <label class="setrow"><span>靜音</span><input type="checkbox" data-set="mute" ${S.mute ? 'checked' : ''}></label></div>
+      <p class="dim">音樂會依地域變化，進入戰鬥時加入鼓點，首領戰節奏更快。</p>
+      <div class="btns"><button data-act="close" class="primary">完成</button></div>`, () => {});
+    const box = document.querySelector('#modal .settings');
+    box.addEventListener('input', (e) => {
+      const k = e.target.dataset.set; if (!k) return;
+      if (k === 'mute') S.mute = e.target.checked; else { S[k] = e.target.value / 100; const lab = document.getElementById('sv-' + k); if (lab) lab.textContent = e.target.value; }
+      G.A.load(S); UI.saveMeta();
+      if (k === 'sfx') G.A.play('ui');
+    });
+  };
   // item context menu
   UI.itemMenu = function (src, idx, ev) {
     const st = UI.st;
@@ -690,7 +718,8 @@
     let found = 0, total = 0;
     for (const k in cx) { const src = codexSrc(k); total += Object.keys(src).length; found += Object.keys(src).filter((id) => cx[k][id]).length; }
     const daily = m.daily[todayStr()];
-    UI.showScreen(`<div class="title-wrap">
+    UI.music();
+    UI.showScreen(`<canvas id="titlecv"></canvas><div class="title-wrap">
       <div class="logo"><div class="l1">深淵刻印</div><div class="l2">SIGIL OF THE ABYSS</div></div>
       <p class="tag">回合制・意圖可見・符文組合<br>每一步都是一道謎題。深淵沒有盡頭。</p>
       <div class="menu">
@@ -700,7 +729,9 @@
         <button data-s="sanctum">聖所 <small>記憶碎片 ${m.shards}</small></button>
         <button data-s="codex">圖鑑 <small>${found} / ${total}</small></button>
         <button data-s="help">遊戲說明</button>
+        <button data-s="settings">音效設定</button>
       </div>
+      <div class="dim tapnote">（點擊任意處啟用音效）</div>
       <div class="meta-line">最深紀錄：第 ${m.best.depth || 0} 層・冒險次數 ${m.runs}・凱旋 ${m.wins}</div>
     </div>`);
   };
@@ -734,6 +765,7 @@
     UI.hideScreen();
     G.R.snap(UI.st);
     UI.saveRun(); UI.renderSide();
+    UI.music();
     UI.hint('start', '<b>歡迎來到深淵。</b>這是一個回合制遊戲：你行動一次，敵人才行動一次。<br>按 <b>1–4</b> 瞄準技能，滑鼠指向會<b>預覽結果</b>，點擊施放。按 <b>?</b> 查看完整說明。');
   };
   UI.continueRun = function () {
@@ -745,6 +777,7 @@
     UI.hideScreen();
     G.R.snap(UI.st);
     UI.renderSide();
+    UI.music();
   };
   UI.showSanctum = function () {
     const m = UI.meta;
@@ -849,8 +882,9 @@
       case 'm': UI.showMap = !UI.showMap; break;
       case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
-      case 'escape': UI.openModal(`<h2>暫停</h2><div class="btns col"><button data-act="close" class="primary">繼續遊戲</button><button data-act="help">遊戲說明</button><button data-act="quit">儲存並返回標題</button><button data-act="abandon" class="dangerbtn">放棄這次冒險</button></div>`, (act) => {
+      case 'escape': UI.openModal(`<h2>暫停</h2><div class="btns col"><button data-act="close" class="primary">繼續遊戲</button><button data-act="settings">音效設定</button><button data-act="help">遊戲說明</button><button data-act="quit">儲存並返回標題</button><button data-act="abandon" class="dangerbtn">放棄這次冒險</button></div>`, (act) => {
         if (act === 'help') UI.openModal(UI.helpHTML(), () => {}, { wide: true });
+        if (act === 'settings') UI.openSettings();
         if (act === 'quit') { UI.saveRun(); UI.showTitle(); }
         if (act === 'abandon') { st.over = true; UI.closeModal(); UI.onDeath(); }
       }); break;
@@ -912,8 +946,79 @@
     if (t.x >= 0 && t.y >= 0 && t.x < st.map.w && t.y < st.map.h && st.map.seen[t.y * st.map.w + t.x]) UI.startTravel(t.x, t.y);
   }
 
+  // Diablo-style health orb
+  let orbT = 0;
+  UI.drawOrb = function () {
+    const cvs = document.getElementById('orb');
+    if (!cvs || !UI.st) return;
+    const c = cvs.getContext('2d'), P = G.P(UI.st), n = cvs.width, r = n / 2 - 4;
+    orbT += 0.03;
+    c.clearRect(0, 0, n, n);
+    c.save(); c.beginPath(); c.arc(n / 2, n / 2, r, 0, 7); c.clip();
+    c.fillStyle = '#1a0608'; c.fillRect(0, 0, n, n);
+    const lvl = n / 2 + r - (2 * r) * Math.max(0, P.hp / P.mhp);
+    const g = c.createLinearGradient(0, lvl, 0, n);
+    const poison = P.poison > 0;
+    g.addColorStop(0, poison ? '#7ac030' : '#e03030'); g.addColorStop(1, poison ? '#2a5010' : '#600808');
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, n);
+    for (let x = 0; x <= n; x += 2) c.lineTo(x, lvl + Math.sin(x * 0.12 + orbT * 3) * 2.2 + Math.sin(x * 0.05 - orbT * 2) * 1.5);
+    c.lineTo(n, n); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,200,200,0.12)'; for (let i = 0; i < 4; i++) { const bx = (i * 23 + orbT * 20) % n, by = n - ((orbT * 30 + i * 37) % (n - lvl + 1)); c.beginPath(); c.arc(bx, by, 2, 0, 7); c.fill(); }
+    c.restore();
+    const hl = c.createRadialGradient(n * 0.36, n * 0.3, 2, n * 0.4, n * 0.38, r);
+    hl.addColorStop(0, 'rgba(255,255,255,0.35)'); hl.addColorStop(0.35, 'rgba(255,255,255,0.05)'); hl.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = hl; c.beginPath(); c.arc(n / 2, n / 2, r, 0, 7); c.fill();
+    c.strokeStyle = '#8a6a30'; c.lineWidth = 4; c.beginPath(); c.arc(n / 2, n / 2, r + 1, 0, 7); c.stroke();
+    c.strokeStyle = '#2a1a08'; c.lineWidth = 1.5; c.beginPath(); c.arc(n / 2, n / 2, r + 3, 0, 7); c.stroke();
+    if (P.block > 0) { c.strokeStyle = 'rgba(122,184,255,0.9)'; c.lineWidth = 3; c.beginPath(); c.arc(n / 2, n / 2, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.min(1, P.block / 8) * Math.PI * 2); c.stroke(); }
+  };
+  // animated title backdrop
+  const tparts = [];
+  let tT = 0;
+  UI.drawTitle = function () {
+    const cvs = document.getElementById('titlecv');
+    if (!cvs) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+    const c = cvs.getContext('2d');
+    tT += 0.016;
+    const g = c.createRadialGradient(W / 2, H * 0.36, 10, W / 2, H * 0.4, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#2a1624'); g.addColorStop(0.5, '#100a14'); g.addColorStop(1, '#050307');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // rotating sigil
+    c.save(); c.translate(W / 2, H * 0.36); c.globalAlpha = 0.18 + 0.05 * Math.sin(tT);
+    for (let ring = 0; ring < 3; ring++) {
+      c.rotate(tT * (ring % 2 ? -0.05 : 0.07));
+      c.strokeStyle = ring === 1 ? '#ff9a40' : '#c08a50'; c.lineWidth = 1.5;
+      const R0 = 150 + ring * 70;
+      c.beginPath(); c.arc(0, 0, R0, 0, 7); c.stroke();
+      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; c.beginPath(); c.moveTo(Math.cos(a) * R0, Math.sin(a) * R0); c.lineTo(Math.cos(a + 0.6) * (R0 - 30), Math.sin(a + 0.6) * (R0 - 30)); c.stroke(); }
+    }
+    c.restore();
+    // embers and fog
+    if (tparts.length < 120) tparts.push({ x: Math.random() * W, y: H + 10, vx: (Math.random() - 0.5) * 0.4, vy: -0.4 - Math.random() * 1.2, s: 1 + Math.random() * 2.5, l: 1 });
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = tparts.length - 1; i >= 0; i--) {
+      const p = tparts[i]; p.x += p.vx + Math.sin(tT * 2 + i) * 0.3; p.y += p.vy; p.l -= 0.002;
+      if (p.y < -10 || p.l <= 0) { tparts.splice(i, 1); continue; }
+      c.fillStyle = `rgba(255,${120 + (i % 5) * 20},40,${0.5 * p.l})`; c.beginPath(); c.arc(p.x, p.y, p.s, 0, 7); c.fill();
+    }
+    c.restore();
+    for (let i = 0; i < 4; i++) {
+      const fx = ((tT * 20 * (i + 1)) % (W + 600)) - 300, fy = H * (0.6 + i * 0.1);
+      const fg = c.createRadialGradient(fx, fy, 10, fx, fy, 300);
+      fg.addColorStop(0, 'rgba(60,40,70,0.18)'); fg.addColorStop(1, 'rgba(60,40,70,0)');
+      c.fillStyle = fg; c.fillRect(fx - 300, fy - 300, 600, 600);
+    }
+  };
+
   UI.init = function () {
     UI.loadMeta();
+    G.A.load(UI.meta.settings);
+    const unlock = () => { G.A.unlock(); UI.music(); };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    document.addEventListener('click', (e) => { if (e.target.closest('button') || e.target.closest('.card') || e.target.closest('.mi')) G.A.play('ui'); }, true);
     G.R.init($('#cv'));
     window.addEventListener('keydown', onKey);
     const cv = $('#cv');
@@ -936,6 +1041,7 @@
     $('#side').addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]'); if (!el || !UI.st || UI.modal) return;
       const act = el.dataset.act;
+      if (act === 'settings') { UI.openSettings(); return; }
       if (act === 'sock') { e.stopPropagation(); const i = +el.dataset.i, j = +el.dataset.j; if (UI.st.inv.skills[i].sockets[j]) UI.invOp(() => G.unsocket(UI.st, i, j)); return; }
       if (act === 'skill') UI.startAim(+el.dataset.i);
       if (act === 'bag') UI.itemMenu('bag', +el.dataset.i, e);
@@ -967,6 +1073,7 @@
       else if (s === 'ctab') UI.showCodex(el.dataset.t);
       else if (s === 'help') UI.showScreen(`<div class="panel-screen">${UI.helpHTML()}</div>`);
       else if (s === 'title') UI.showTitle();
+      else if (s === 'settings') UI.openSettings();
       else if (s === 'buy') {
         const u = G.UNLOCKS.find((x) => x.id === el.dataset.u);
         if (u && UI.meta.shards >= u.cost && !unlocked(u.id)) { UI.meta.shards -= u.cost; UI.meta.unlocked.push(u.id); UI.saveMeta(); }
@@ -982,6 +1089,8 @@
         G.R.consume(rest, UI.st);
       }
       G.R.draw(UI.st, UI);
+      UI.drawOrb();
+      if (!$('#screen').classList.contains('hidden')) UI.drawTitle();
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
