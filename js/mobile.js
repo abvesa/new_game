@@ -252,6 +252,10 @@
     window.addEventListener('resize', UI.detectMobile);
     window.addEventListener('orientationchange', () => setTimeout(UI.detectMobile, 200));
     document.addEventListener('gesturestart', (e) => e.preventDefault());
+    // no text selection / image callouts / context menus on long-press
+    document.addEventListener('contextmenu', (e) => { if (UI.mobile && !e.target.closest('input,textarea')) e.preventDefault(); });
+    document.addEventListener('selectstart', (e) => { if (UI.mobile && !e.target.closest('input,textarea')) e.preventDefault(); });
+    document.addEventListener('dragstart', (e) => { if (e.target.tagName === 'IMG') e.preventDefault(); });
     UI.detectMobile();
     registerSW();
   };

@@ -206,7 +206,7 @@
         <span class="chip fx" data-tip="effects">效果</span>
       </div></div></div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
     </div>`;
-    h += `<div class="sec"><h4>技能 <small>${UI.mobile ? '點擊技能可瞄準・長按查看' : '按 1–4 瞄準，再點擊施放'}</small></h4>`;
+    h += `<div class="sec"><h4>技能 <small>${UI.mobile ? '點擊查看詳情・在下方技能列施放' : '按 1–4 瞄準，再點擊施放'}</small></h4>`;
     st.inv.skills.forEach((t, i) => {
       if (!t) { h += `<div class="skill empty" data-tip="skill:${i}"><span class="key">${i + 1}</span><span class="nm dim">（空）</span></div>`; return; }
       const c = G.CORES[t.core];
@@ -688,10 +688,14 @@
     } else if (src === 'skill') {
       const it = st.inv.skills[idx]; if (!it) return;
       opts.push(['卸下到背包', () => G.unequipTablet(st, idx)]);
+    } else if (src === 'sock') {
+      const [si, sj] = String(idx).split(':').map(Number);
+      const t = st.inv.skills[si]; if (!t) return;
+      if (t.sockets[sj]) opts.push(['取下符文到背包', () => G.unsocket(st, si, sj)]);
     }
     const menu = $('#menu');
     menu.classList.toggle('msheet', !!UI.mobile);
-    const detail = UI.mobile ? `<div class="mi-detail">${src === 'bag' ? UI.tipFor('bag:' + idx) : src === 'gear' ? UI.tipFor('gear:' + idx) : UI.tipFor('skill:' + idx)}</div>` : '';
+    const detail = UI.mobile ? `<div class="mi-detail">${src === 'bag' ? UI.tipFor('bag:' + idx) : src === 'gear' ? UI.tipFor('gear:' + idx) : src === 'sock' ? UI.tipFor('sock:' + idx) : UI.tipFor('skill:' + idx)}</div>` : '';
     menu.innerHTML = detail + opts.map((o, i) => `<div class="mi ${o[1] ? '' : 'dis'} ${o[2] || ''}" data-i="${i}">${esc(o[0])}</div>`).join('');
     if (UI.mobile) menu.innerHTML += '<div class="mi mi-close" data-i="-1">關閉</div>';
     menu.style.display = 'block';
@@ -1054,7 +1058,12 @@
       const act = el.dataset.act;
       if (act === 'settings') { UI.openSettings(); return; }
       if (act === 'closesheet') { UI.closeSheet(); return; }
-      if (act === 'skill' && UI.mobile) UI.closeSheet();
+      if (UI.mobile && (act === 'skill' || act === 'sock')) {
+        e.stopPropagation();
+        if (act === 'skill') UI.itemMenu('skill', +el.dataset.i, e);
+        else UI.itemMenu('sock', el.dataset.i + ':' + el.dataset.j, e);
+        return;
+      }
       if (act === 'sock') { e.stopPropagation(); const i = +el.dataset.i, j = +el.dataset.j; if (UI.st.inv.skills[i].sockets[j]) UI.invOp(() => G.unsocket(UI.st, i, j)); return; }
       if (act === 'skill') UI.startAim(+el.dataset.i);
       if (act === 'bag') UI.itemMenu('bag', +el.dataset.i, e);

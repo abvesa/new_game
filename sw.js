@@ -1,5 +1,5 @@
 // Offline cache: cache-first for the game shell. Bump VERSION when files change.
-const VERSION = 'sigil-v3';
+const VERSION = 'sigil-v4';
 const FILES = ['./', './index.html', './style.css', './manifest.webmanifest',
   './js/util.js', './js/data.js', './js/logic.js', './js/skills.js', './js/map.js', './js/ai.js', './js/loot.js',
   './js/sprites.js', './js/audio.js', './js/render.js', './js/ui.js', './js/mobile.js',

@@ -228,7 +228,7 @@ body.mobile { font-size: 14px; overscroll-behavior: none; touch-action: manipula
 body.mobile #app { height: 100dvh; }
 body.mobile #main { width: 100%; }
 body.mobile #cv { touch-action: none; cursor: default; }
-body.mobile #mtop { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 6px) 10px 6px; background: linear-gradient(180deg, #16101c, #0d0a11); border-bottom: 1px solid #2e2436; flex: none; }
+body.mobile #mtop { display: flex; align-items: center; gap: 10px; padding: calc(max(env(safe-area-inset-top), 20px) + 12px) 12px 8px; background: linear-gradient(180deg, #16101c, #0d0a11); border-bottom: 1px solid #2e2436; flex: none; }
 .m-orb { position: relative; width: 56px; height: 56px; flex: none; }
 .m-orb canvas { width: 56px; height: 56px; display: block; filter: drop-shadow(0 0 6px rgba(200, 40, 40, .4)); }
 .m-orb span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 15px; text-shadow: 0 1px 3px #000, 0 0 5px #000; color: #fff; }
@@ -308,3 +308,14 @@ body.mobile .tabs button { padding: 6px 8px; font-size: 12px; }
 body.mobile #tip { display: none !important; }
 body.mobile .toast.mini { padding: 3px 8px; font-size: 11px; width: auto; align-self: center; }
 body.mobile .toast.hint { font-size: 12px; }
+
+/* ---- iOS polish: safe areas, no selection / callouts / image zoom on long-press ---- */
+body.mobile, body.mobile * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.mobile input, body.mobile textarea { -webkit-user-select: auto; user-select: auto; }
+body.mobile img { -webkit-user-drag: none; pointer-events: none; }
+body.mobile #screen { padding-top: max(env(safe-area-inset-top), 20px); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+body.mobile .mbox { max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - 24px); }
+body.mobile #side { height: min(82dvh, calc(100dvh - max(env(safe-area-inset-top), 20px) - 30px)); }
+body.mobile #menu.msheet { max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - 30px); }
+body.mobile #inspect { bottom: calc(env(safe-area-inset-bottom) + 8px); max-height: calc(60dvh); }
+#menu.msheet .tt-hint, #inspect .tt-hint { display: none; }
