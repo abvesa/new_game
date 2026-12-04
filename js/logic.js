@@ -829,7 +829,7 @@
       for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const nx = x + dx, ny = y + dy, t = G.tile(st, nx, ny);
-        if (G.blocksT(t) || t === T.CHASM || t === T.LAVA) continue;
+        if (G.blocksT(t) || t === T.CHASM || t === T.LAVA || t === T.STAIRS) continue;
         const o = G.entAt(st, nx, ny);
         if (o && o.kind === 'obj') continue;
         if (r > 0 && st.ground.some((g) => g.x === nx && g.y === ny)) continue;

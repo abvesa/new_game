@@ -57,7 +57,7 @@
         <button data-m="wait"><i>⏳</i>等待</button>
         <button data-m="flask" ${st.flask.charges ? '' : 'disabled'}><i>❤</i>血瓶</button>
         <button data-m="undo"><i>↺</i>回溯</button>
-        <button data-m="explore"><i>⌖</i>探索</button>
+        ${UI.stairsPos(st) && UI.floorExplored(st) ? '<button data-m="stairs" class="has"><i>⇣</i>階梯</button>' : '<button data-m="explore"><i>⌖</i>探索</button>'}
       </div>`;
     }
     bar.innerHTML = h;
@@ -138,16 +138,46 @@
       UI.inspectTile(tileAt(ptr.x, ptr.y));
     }, 420);
   }
+  // drag = virtual stick: the first step happens as soon as the finger passes the threshold;
+  // out of combat, keeping the finger down keeps walking (and you can steer by moving the finger)
+  const STEP_MS = 150, FIRST_MS = 230;
+  function holdStep() {
+    if (!ptr || !ptr.moved) return;
+    const st = UI.st;
+    if (!st || st.over || UI.modal || UI.aim || UI.inCombat() || G.P(st).hp < ptr.hp) { stopHold(); return; }
+    const res = UI.doAct({ t: 'move', dir: ptr.dir });
+    if (!res.used || UI.modal) { stopHold(); return; }
+    ptr.rep = setTimeout(holdStep, STEP_MS);
+  }
+  function stopHold() { if (ptr && ptr.rep) { clearTimeout(ptr.rep); ptr.rep = null; } }
   function onMove(e) {
     if (!ptr || e.pointerId !== ptr.id) return;
-    if (Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 14) clearTimeout(lpTimer);
+    const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, dist = Math.hypot(dx, dy);
+    if (dist > 14) clearTimeout(lpTimer);
+    if (ptr.lp || UI.aim || dist <= 28) return;
+    const st = UI.st;
+    if (!st || st.over || UI.modal || UI.inspectOpen || UI.sheetOpen || UI.showMap) return;
+    const dir = G.snapDir(dx, dy);
+    if (dir < 0) return;
+    if (!ptr.moved) {
+      if (UI.auto) UI.stopAuto();
+      ptr.moved = true; ptr.dir = dir; ptr.hp = G.P(st).hp;
+      const combat = UI.inCombat();
+      swipe(dir);
+      if (!combat && !UI.inCombat()) ptr.rep = setTimeout(holdStep, FIRST_MS);
+    } else if (dir !== ptr.dir) {
+      // steering: re-anchor near the finger so small corrections stay responsive
+      ptr.dir = dir;
+      ptr.x = e.clientX - Math.cos(Math.atan2(dy, dx)) * 30; ptr.y = e.clientY - Math.sin(Math.atan2(dy, dx)) * 30;
+    }
   }
   function onUp(e) {
     if (!ptr || e.pointerId !== ptr.id) return;
     clearTimeout(lpTimer);
+    stopHold();
     const p = ptr; ptr = null;
     UI.lastTouch = Date.now();
-    if (p.lp) return;
+    if (p.lp || p.moved) return;
     const st = UI.st;
     if (!st || st.over || UI.modal) return;
     if (UI.inspectOpen) { UI.hideInspect(); UI.hoverEnt = null; return; }
@@ -230,6 +260,7 @@
       case 'flask': UI.doAct({ t: 'flask' }); break;
       case 'undo': UI.doUndo(); break;
       case 'explore': UI.startExplore(); break;
+      case 'stairs': UI.goStairs(); break;
     }
     void st;
   }
@@ -245,7 +276,7 @@
     cv.addEventListener('pointerdown', onDown, { passive: false });
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', () => { ptr = null; clearTimeout(lpTimer); });
+    window.addEventListener('pointercancel', () => { stopHold(); ptr = null; clearTimeout(lpTimer); });
     document.addEventListener('pointerdown', elDown, true);
     document.addEventListener('pointermove', elMove, true);
     document.addEventListener('pointerup', elUp, true);

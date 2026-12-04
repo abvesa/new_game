@@ -63,11 +63,15 @@
     const el = document.createElement('div');
     el.className = 'toast ' + (cls || '');
     el.innerHTML = html;
+    if (UI.mobile) {
+      ms = Math.min(ms || 3000, cls === 'hint' ? 6500 : cls === 'combo' ? 3500 : 2200);
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.remove(); });
+    }
     $('#toasts').appendChild(el);
     setTimeout(() => el.classList.add('out'), (ms || 4200));
     setTimeout(() => el.remove(), (ms || 4200) + 600);
     const all = $('#toasts').children;
-    const cap = UI.mobile ? 3 : 5;
+    const cap = UI.mobile ? 2 : 5;
     while (all.length > cap) all[0].remove();
   };
   function showTip(html, x, y) {
@@ -297,7 +301,7 @@
       ab.innerHTML = `<b>【${esc(c.name)}】</b> ${c.target === 'dir' ? '滑鼠指向或按方向鍵選擇方向' : c.target === 'tile' ? '滑鼠指向或方向鍵移動游標選擇目標' : '確認施放'}，<b>點擊 / Enter</b> 施放，<b>Esc / 右鍵</b> 取消`;
       ab.style.display = 'block';
     } else {
-      ab.innerHTML = '移動 WASD/方向鍵（QEZC 斜向）・撞擊敵人＝攻擊・空白鍵 等待・1–4 技能・F 血瓶・R 回溯・X 自動探索・I 工坊・M 地圖・? 說明';
+      ab.innerHTML = '移動 WASD/方向鍵（QEZC 斜向）・撞擊敵人＝攻擊・空白鍵 等待・1–4 技能・F 血瓶・R 回溯・X 自動探索・G 前往階梯・I 工坊・M 地圖・? 說明';
       ab.style.display = 'block';
     }
   };
@@ -515,6 +519,28 @@
     UI.auto = { kind: 'travel', path, i: 0, hp: G.P(st).hp };
     UI.autoTick();
   };
+  UI.stairsPos = function (st) {
+    const i = st.map.t.findIndex((t, k) => t === T.STAIRS && st.map.seen[k]);
+    return i >= 0 ? [i % st.map.w, (i / st.map.w) | 0] : null;
+  };
+  // nothing left to explore or pick up (cheap BFS, used to swap the 探索 button for 階梯)
+  UI.floorExplored = function (st) {
+    const m = st.map, w = m.w;
+    return !bfsPath(st, (x, y) => {
+      if (st.ground.some((g) => g.x === x && g.y === y) && G.bagFree(st) >= 0) return true;
+      for (const [dx, dy] of D) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < m.h && !m.seen[ny * w + nx] && !G.opaqueT(G.tile(st, x, y))) return true; }
+      return false;
+    });
+  };
+  UI.goStairs = function () {
+    const st = UI.st;
+    if (!st || st.over || UI.modal) return;
+    const p = UI.stairsPos(st), P = G.P(st);
+    if (!p) { UI.toast('還沒有找到下行階梯。'); return; }
+    if (p[0] === P.x && p[1] === P.y) { UI.openDescent(); return; }
+    if (danger(st)) { UI.toast('附近有敵人，無法自動移動。'); return; }
+    UI.startTravel(p[0], p[1]);
+  };
   UI.startExplore = function () {
     const st = UI.st;
     if (danger(st)) { UI.toast('附近有敵人，無法自動探索。'); return; }
@@ -541,7 +567,8 @@
       if (!path) {
         UI.stopAuto();
         const si = st.map.t.findIndex((t, i) => t === T.STAIRS && st.map.seen[i]);
-        UI.toast(si >= 0 ? '這一層已經探索完畢。點擊階梯即可前往。' : '這一層已經探索完畢。');
+        UI.toast(si >= 0 ? (UI.mobile ? '這一層已經探索完畢。按「階梯」直接前往。' : '這一層已經探索完畢。按 G 直接前往階梯。') : '這一層已經探索完畢。');
+        if (UI.renderMobile) UI.renderMobile();
         return;
       }
       step = path[0];
@@ -919,7 +946,7 @@
       case 'i': UI.openCraft(null); break;
       case 'p': UI.openAscend(); break;
       case 'm': UI.showMap = !UI.showMap; break;
-      case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
+      case '>': case 'g': UI.goStairs(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
       case 'escape': UI.openPause(); break;
     }
