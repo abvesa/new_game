@@ -53,9 +53,11 @@
   }
   G.eDmg = function (st, e, base) {
     const d = G.edef(e);
-    let n = base + (st.mutators.indexOf('frenzy') >= 0 ? 1 : 0) + (G.hasEl(e, 'enraged') ? 1 : 0) + (e.bonusDmg || 0);
-    if (d.rage) n += Math.floor((e.mhp - e.hp) / 2);
+    let n = base + (st.mutators.indexOf('frenzy') >= 0 ? 1 : 0) + (G.hasEl(e, 'enraged') ? 1 : 0) + (G.hasEl(e, 'frenzied') ? 2 : 0) + (e.bonusDmg || 0);
     if (st.ents.some((o) => o !== e && !o.dead && o.kind === 'enemy' && G.hasEl(o, 'commander') && G.cheb(o.x, o.y, e.x, e.y) <= 3)) n += 1;
+    n = G.scaleE(st, n);
+    if (d.rage) n += Math.floor((e.mhp - e.hp) / Math.max(2, Math.round(2 * G.ws(st))));
+    if (d.boss && st.enrageAt && st.turn >= st.enrageAt) n += 1 + Math.floor((st.turn - st.enrageAt) / 4);
     return n;
   };
 
@@ -426,9 +428,12 @@
       G.emit('stage', { id: e.id, x: e.x, y: e.y });
       G.enemyAct(st, e, Tg ? ctxFor(Tg) : null);
       if (e.dead) continue;
+      if (G.edef(e).boss) G.bossPursuit(st, e, Tg);
       if (Tg && !e.intent && G.dirOf(Tg.x - e.x, Tg.y - e.y) >= 0 && !G.edef(e).shield) e.face = G.snapDir(Tg.x - e.x, Tg.y - e.y);
       if (Tg && G.edef(e).shield && !e.intent) e.face = G.snapDir(Tg.x - e.x, Tg.y - e.y);
       // elite end-of-turn effects
+      e.etick = (e.etick || 0) + 1;
+      if (Tg && !P.dead) G.eliteTick(st, e, Tg);
       if (G.hasEl(e, 'toxic')) for (const [dx, dy] of D) { const o = G.entAt(st, e.x + dx, e.y + dy); if (o && (o.kind === 'player' || o.kind === 'ally')) G.applyPoison(st, o, 1, 'env'); }
       if (G.hasEl(e, 'magnetic') && !P.dead && G.cheb(e.x, e.y, P.x, P.y) <= 4 && G.cheb(e.x, e.y, P.x, P.y) > 1 && G.los(st, e.x, e.y, P.x, P.y)) {
         G.emit('zap', { x1: e.x, y1: e.y, x2: P.x, y2: P.y, c: '#98a8c8' });
@@ -487,7 +492,8 @@
     if (src.charm > 0 && G.leg(st, 'puppeteer')) n *= 2;
     if (t.kind === 'enemy' && G.leg(st, 'mirror')) n *= 2;
     if (src.twisted && t.kind === 'enemy' && t !== src) G.combo(st, 'redirect', t.x, t.y);
-    const dealt = G.damage(st, t, n, { by: 'enemy', eid: src.id, kind: 'attack', ox: src.x, oy: src.y, charmed: src.charm > 0 });
+    const el = fx === 'fire' ? 'fire' : fx === 'chill' ? 'cold' : fx === 'poison' ? 'poison' : fx === 'lightning' ? 'storm' : null;
+    const dealt = G.damage(st, t, n, { by: 'enemy', eid: src.id, kind: 'attack', ox: src.x, oy: src.y, charmed: src.charm > 0, el });
     if (dealt > 0 && G.hasEl(src, 'leeching')) G.heal(st, src, 2);
     if (dealt > 0 && fx === 'drain') G.heal(st, src, 1);
     if (t.dead || t.kind === 'obj') return;
@@ -538,7 +544,7 @@
       case 'tiles': {
         if (it.self) {
           e.exploded = true;
-          G.explode(st, e.x, e.y, 1, it.dmg, { by: 'enemy', eid: e.id, kind: 'explosion' });
+          G.explode(st, e.x, e.y, 1, it.dmg, { by: 'enemy', eid: e.id, kind: 'explosion', noScale: true });
           G.kill(st, e, { by: 'enemy', kind: 'self' });
           return;
         }
@@ -603,7 +609,7 @@
           if (it.fx === 'water') { const t = G.tile(st, x, y); if (t === T.FLOOR || t === T.GRASS || t === T.FIRE || t === T.OIL) G.setT(st, x, y, T.WATER); }
           if (it.fx === 'shell') G.breakTile(st, x, y);
           const t = G.entAt(st, x, y);
-          if (t && t !== e) G.enemyHit(st, e, t, it.dmg, (it.fx === 'water' || it.fx === 'lightning' || it.fx === 'shell' || it.fx === 'lava') ? (it.fx === 'lava' ? 'fire' : null) : it.fx);
+          if (t && t !== e) G.enemyHit(st, e, t, it.dmg, (it.fx === 'water' || it.fx === 'shell' || it.fx === 'lava') ? (it.fx === 'lava' ? 'fire' : null) : it.fx);
           if (it.fx === 'lightning' && G.TERR[G.tile(st, x, y)].conduct) G.conduct(st, x, y, new Set(t ? [t.id, e.id] : [e.id]), 1, 'enemy');
         }
         break;
@@ -617,6 +623,83 @@
       }
     }
     e.twisted = false;
+  };
+
+  // ================================================================ elite periodic powers
+  G.eliteTick = function (st, e, Tg) {
+    const P = G.P(st);
+    const near = G.cheb(e.x, e.y, Tg.x, Tg.y) <= 8;
+    if (G.hasEl(e, 'bombardier') && e.etick % 3 === 0 && near) {
+      st.pending.push({ k: 'rock', x: Tg.x, y: Tg.y, r: 0, at: st.turn + 2, dmg: 3 });
+      G.emit('zone', { x: Tg.x, y: Tg.y });
+      G.emit('text', { x: e.x, y: e.y, t: '炮擊', c: '#e0a868' });
+    }
+    if (G.hasEl(e, 'desecrator') && e.etick % 3 === 0 && near) {
+      G.gasCloud(st, Tg.x, Tg.y, 1, 4);
+      G.emit('boom', { x: Tg.x, y: Tg.y, r: 1, small: true, c: '#90d050' });
+      G.emit('text', { x: e.x, y: e.y, t: '褻瀆', c: '#a0e060' });
+    }
+    if (G.hasEl(e, 'necromantic') && e.etick % 4 === 0) {
+      const n = st.ents.filter((o) => !o.dead && o.kind === 'enemy' && o.type === 'bonelet').length;
+      if (n < 6) summonAround(st, e, 'bonelet', 1);
+    }
+    if (G.hasEl(e, 'teleporter') && e.etick % 4 === 0 && !e.intent && G.cheb(e.x, e.y, Tg.x, Tg.y) > 1) {
+      const spots = G.freeAdj(st, Tg.x, Tg.y, 8).filter(([x, y]) => !G.TERR[G.tile(st, x, y)].hazard);
+      if (spots.length) { const s = G.pick(st, spots); G.emit('blink', { x0: e.x, y0: e.y, x1: s[0], y1: s[1], c: '#a07ad0' }); e.x = s[0]; e.y = s[1]; }
+    }
+    if (G.hasEl(e, 'molten') && e.lastX != null && (e.lastX !== e.x || e.lastY !== e.y)) G.ignite(st, e.lastX, e.lastY, 'env');
+    e.lastX = e.x; e.lastY = e.y;
+    void P;
+  };
+
+  // ================================================================ boss phases
+  const PHASE_TERRAIN = { regent: T.SPIKES, eye: T.CHASM, mother: T.WATER, colossus: T.LAVA, tempest: T.METAL };
+  const PHASE_ADDS = { regent: ['knight', 'archer', 'revenant'], eye: ['imp', 'voidwalker', 'stalker'], mother: ['slime', 'toad', 'leech'], colossus: ['imp', 'golem', 'mortar'], tempest: ['caller', 'totem', 'jailer'] };
+  G.bossPhaseCheck = function (st, e) {
+    const ph = e.hp * 3 <= e.mhp ? 3 : e.hp * 3 <= e.mhp * 2 ? 2 : 1;
+    if (ph <= (e.phase || 1)) return;
+    e.phase = ph;
+    G.emit('shake', { n: 16 });
+    G.emit('roar', { x: e.x, y: e.y });
+    G.emit('text', { x: e.x, y: e.y, t: ph === 3 ? '最終形態' : '第二階段', c: '#ff4040' });
+    G.log(st, ph === 3 ? `${G.ename(e)} 陷入狂亂——它的每一擊都伴隨著追擊！` : `${G.ename(e)} 發出怒吼，召來了援軍，戰場開始崩壞！`, 'bad');
+    // adds
+    const pool = PHASE_ADDS[e.type] || ['ghoul'];
+    const n = 1 + ph - 1 + Math.min(2, Math.floor((st.tier || 0) / 2));
+    const spots = [];
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const x = e.x + dx, y = e.y + dy;
+      if (G.cheb(x, y, e.x, e.y) < 2 || !G.walkable(st, x, y, null) || G.entAt(st, x, y) || G.TERR[G.tile(st, x, y)].hazard) continue;
+      spots.push([x, y]);
+    }
+    G.shuffle(st, spots);
+    for (let i = 0; i < n && i < spots.length; i++) {
+      const k = pool[i % pool.length];
+      const el = st.depth >= 10 && i === 0 ? G.rollElites(st, st, k).slice(0, 1) : null;
+      const a = G.mkEnemy(st, st, k, spots[i][0], spots[i][1], { awake: true, pack: 99, elite: el });
+      G.emit('summon', { x: a.x, y: a.y, c: '#ff5050' });
+    }
+    // terrain decay
+    const P = G.P(st), tt = PHASE_TERRAIN[e.type];
+    if (tt != null) {
+      const cand = [];
+      for (let y = 1; y < st.map.h - 1; y++) for (let x = 1; x < st.map.w - 1; x++) {
+        if (G.tile(st, x, y) !== T.FLOOR || G.entAt(st, x, y) || G.cheb(x, y, P.x, P.y) < 2) continue;
+        cand.push([x, y]);
+      }
+      G.shuffle(st, cand);
+      for (const [x, y] of cand.slice(0, 6 + ph * 2)) { G.setT(st, x, y, tt); G.emit('crumble', { x, y }); }
+      if (e.type === 'mother') for (const [x, y] of cand.slice(10, 16)) G.setCloud(st, x, y, 1, 8);
+      if (e.type === 'tempest') { const c2 = cand.slice(14, 16); for (const [x, y] of c2) if (!G.entAt(st, x, y)) G.mkObj(st, 'tesla', x, y); }
+    }
+  };
+  // final-phase pursuit: every boss turn also marks a cross around the target, landing after your next move
+  G.bossPursuit = function (st, e, Tg) {
+    if ((e.phase || 1) < 3 || !Tg) return;
+    const tiles = [[Tg.x, Tg.y]];
+    for (const [dx, dy] of G.DIRS4) tiles.push([Tg.x + dx, Tg.y + dy]);
+    const el = { regent: null, eye: 'fire', mother: 'poison', colossus: 'fire', tempest: 'storm' }[e.type] || null;
+    st.pending.push({ k: 'strike', x: Tg.x, y: Tg.y, r: 0, tiles, dmg: G.eDmg(st, e, 2), eid: e.id, at: st.turn + 2, el, c: '#ff3a3a' });
   };
 
   // what tiles an intent will affect (for display)

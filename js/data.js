@@ -114,6 +114,7 @@
   G.ALLIES = {
     captive: { name: '獲救的傭兵', glyph: '@', color: '#80e8a0', hp: 8, dmg: 2, desc: '你的盟友。會主動攻擊相鄰的敵人（立即生效），否則朝最近的敵人前進。敵人也會攻擊它。小心別用技能誤傷它。' },
     decoy: { name: '符文誘餌', glyph: '◇', color: '#a0d0ff', hp: 3, dmg: 0, desc: '敵人會優先攻擊誘餌。持續數回合，消散或被擊破時釋放技能效果。' },
+    skeleton: { name: '骷髏戰士', glyph: 's', color: '#c8f0d0', hp: 4, dmg: 2, desc: '你從屍體喚起的骷髏。主動攻擊敵人，攻擊附帶喚屍技能的支援效果。樓層結束時崩解。' },
   };
   G.PLAYER_DEF = { name: '你', color: '#f0c060' };
 
@@ -156,6 +157,16 @@
     leeching: { name: '吸血', desc: '攻擊造成傷害時回復 2 生命。' },
     unstoppable: { name: '不屈', desc: '免疫冰凍、定身、震暈與蠱惑。' },
     magnetic: { name: '磁化', desc: '每次行動後，若你在 4 格內且視線可及，把你往它拉近 1 格。' },
+    armored: { name: '鐵甲', desc: '受到的傷害減少 25%（最低 1）。' },
+    bombardier: { name: '炮擊', desc: '每 3 回合在你的位置標記落石，兩回合後落下。' },
+    desecrator: { name: '褻瀆', desc: '每 3 回合在你周圍 3x3 噴出毒氣。' },
+    necromantic: { name: '招魂', desc: '每 4 回合召喚一隻骨僕。' },
+    deathless: { name: '不朽', desc: '第一次死亡時以一半生命復活（除非死於火焰或深淵）。' },
+    cursing: { name: '咒縛', desc: '攻擊命中你時，你所有正在冷卻的技能冷卻 +1。' },
+    molten: { name: '熔火', desc: '移動時留下火焰，死亡時點燃周圍 3x3。免疫燃燒。' },
+    frenzied: { name: '狂熱', desc: '攻擊傷害大幅提高，但生命 -30%。' },
+    teleporter: { name: '瞬影', desc: '每 4 回合瞬移到目標身旁。' },
+    juggernaut: { name: '巨像', desc: '免疫撞擊傷害。' },
   };
 
   // ================================================================ floor mutators
@@ -216,62 +227,146 @@
     detonate: { name: '引爆', desc: '用引爆一次釋放 4 點以上累積的狀態傷害。' },
   };
 
-  // ================================================================ weapons / armor
+  // ================================================================ gear bases (each base has a fixed implicit that grows with item level)
   G.WEAPONS = {
-    sword: { name: '長劍', dmg: 2, desc: '近戰：對目標造成 2 傷害。' },
-    spear: { name: '長矛', dmg: 2, desc: '近戰：刺穿目標與其後方一格，各造成 2 傷害。' },
-    hammer: { name: '戰錘', dmg: 2, desc: '近戰：造成 2 傷害並擊退目標 1 格。' },
-    axe: { name: '戰斧', dmg: 2, desc: '近戰：橫掃面前 3 格。正面 2 傷害，兩側各 1 傷害。' },
-    dagger: { name: '匕首', dmg: 1, desc: '近戰：造成 1 傷害；若目標處於任何異常狀態（燃燒、冰凍、標記、定身、劇毒、流血）或沉睡中，額外 +3。' },
-    staff: { name: '法杖', dmg: 1, desc: '近戰：造成 1 傷害；命中時所有技能冷卻 -1。' },
+    sword: { name: '長劍', dmg: 2, desc: '近戰：對目標造成傷害。' },
+    spear: { name: '長矛', dmg: 2, desc: '近戰：刺穿目標與其後方一格。' },
+    hammer: { name: '戰錘', dmg: 2, desc: '近戰：擊退目標 1 格。' },
+    axe: { name: '戰斧', dmg: 2, desc: '近戰：橫掃面前 3 格，兩側傷害 -1。' },
+    dagger: { name: '匕首', dmg: 1, desc: '近戰：若目標處於任何異常狀態或沉睡中，傷害大幅提高。' },
+    staff: { name: '法杖', dmg: 1, desc: '近戰：命中時所有技能冷卻 -1。' },
+    scythe: { name: '鐮刀', dmg: 2, minIlvl: 3, desc: '近戰：命中時使目標流血 3 回合。' },
+    rapier: { name: '刺劍', dmg: 1, minIlvl: 3, desc: '近戰：若你上一個行動是移動，傷害大幅提高。' },
+    flail: { name: '鏈枷', dmg: 2, minIlvl: 5, desc: '近戰：無視盾牌、護盾與格擋。' },
+    mace: { name: '釘頭錘', dmg: 2, minIlvl: 5, desc: '近戰：命中時使目標定身 1 回合。' },
+    greatsword: { name: '巨劍', dmg: 3, minIlvl: 7, desc: '近戰：基礎傷害最高的武器。' },
   };
   G.FIST = { name: '空手', dmg: 1, desc: '近戰：造成 1 傷害。' };
-  G.ARMORS = { robe: { name: '布袍', hp: 1 }, leather: { name: '皮甲', hp: 2 }, mail: { name: '鎖甲', hp: 3 }, plate: { name: '板甲', hp: 4 } };
-
-  // ================================================================ gear affixes (rules > numbers)
-  G.AFFIXES = {
-    maxHp: { adj: '堅韌', slots: ['armor', 'amulet', 'ring'], vals: [2, 3, 4], t: (v) => `最大生命 +${v}` },
-    meleeDmg: { adj: '銳利', slots: ['weapon', 'ring'], vals: [1], w: 6, t: (v) => `近戰傷害 +${v}` },
-    skillDmg: { adj: '奧術', slots: ['amulet', 'weapon'], vals: [1], w: 3, t: (v) => `有傷害的技能傷害 +${v}` },
-    collision: { adj: '撼動', slots: ['weapon', 'armor', 'amulet', 'ring'], vals: [1, 2], t: (v) => `你造成的撞擊傷害 +${v}` },
-    push: { adj: '強襲', slots: ['weapon', 'amulet'], vals: [1], w: 4, t: (v) => `技能推擊距離 +${v}` },
-    killCdr: { adj: '迴旋', slots: ['ring', 'amulet'], vals: [1], w: 4, t: (v) => `擊殺敵人時，所有技能冷卻 -${v}` },
-    waitBlock: { adj: '守望', slots: ['armor', 'ring'], vals: [2, 3], t: (v) => `原地等待時獲得 ${v} 格擋` },
-    killBlock: { adj: '鋼鐵', slots: ['armor', 'ring'], vals: [1, 2], t: (v) => `擊殺敵人時獲得 ${v} 格擋` },
-    burnDmg: { adj: '餘燼', slots: ['amulet', 'ring'], vals: [1], t: (v) => `敵人受到的燃燒傷害 +${v}` },
-    dmgVsBurning: { adj: '焚滅', slots: ['weapon', 'ring'], vals: [1], t: (v) => `對燃燒中的敵人傷害 +${v}` },
-    freezeDur: { adj: '冬眠', slots: ['amulet', 'ring'], vals: [1], w: 4, t: (v) => `冰凍持續 +${v} 回合` },
-    shatter: { adj: '碎冰', slots: ['weapon', 'ring'], vals: [1, 2], t: (v) => `碎冰額外傷害 +${v}` },
-    chain: { adj: '雷鳴', slots: ['amulet', 'ring'], vals: [1], t: (v) => `雷霆連鎖目標 +${v}` },
-    range: { adj: '遠見', slots: ['amulet'], vals: [1], t: (v) => `技能射程 +${v}` },
-    vision: { adj: '明察', slots: ['armor', 'amulet'], vals: [1, 2], t: (v) => `視野 +${v}` },
-    flaskHeal: { adj: '藥師', slots: ['armor', 'amulet', 'ring'], vals: [2, 3], t: (v) => `血瓶回復量 +${v}` },
-    flaskKills: { adj: '收割', slots: ['ring', 'amulet'], vals: [1], t: (v) => `血瓶充能所需擊殺 -${v}` },
-    flaskMax: { adj: '豐饒', slots: ['armor', 'amulet'], vals: [1], w: 3, t: (v) => `血瓶上限 +${v}` },
-    goldMul: { adj: '貪婪', slots: ['ring', 'amulet', 'armor', 'weapon'], vals: [1, 2], t: (v) => `金幣獲取 +${v * 25}%` },
-    killHeal: { adj: '吸血', slots: ['weapon', 'ring'], vals: [1], w: 4, t: (v) => `擊殺敵人時回復 ${v} 生命` },
-    momentum: { adj: '疾風', slots: ['weapon'], vals: [2, 3], t: (v) => `每移動一步，下次近戰傷害 +1（最多 +${v}）` },
-    meleeBurn: { adj: '烈焰', slots: ['weapon'], vals: [1], t: () => '近戰攻擊點燃目標' },
-    meleeMark: { adj: '獵印', slots: ['weapon'], vals: [1], t: () => '近戰攻擊標記目標（下次受到的傷害加倍）' },
-    meleePush: { adj: '震退', slots: ['weapon'], vals: [1], t: (v) => `近戰攻擊擊退 ${v} 格` },
-    meleePoison: { adj: '淬毒', slots: ['weapon'], vals: [1], t: () => '近戰攻擊施加 2 層劇毒' },
-    meleeBleed: { adj: '鋸齒', slots: ['weapon'], vals: [1], t: () => '近戰攻擊造成流血' },
-    poisonPlus: { adj: '瘟疫', slots: ['amulet', 'ring'], vals: [1], t: (v) => `你施加的劇毒層數 +${v}` },
-    bleedPlus: { adj: '血腥', slots: ['weapon', 'ring'], vals: [1], t: (v) => `敵人的流血傷害 +${v}` },
-    trapMax: { adj: '陷阱', slots: ['amulet', 'ring'], vals: [1], w: 3, t: (v) => `符文陷阱上限 +${v}` },
-    wallDur: { adj: '築城', slots: ['armor', 'amulet'], vals: [1, 2], w: 3, t: (v) => `你造出的石牆與裂隙多持續 ${v} 回合` },
-    lastStand: { adj: '不屈', slots: ['armor', 'amulet'], vals: [1], w: 3, t: () => '每層一次：受到致命傷害時保留 1 生命' },
-    dmgReduce: { adj: '鐵壁', slots: ['armor'], vals: [1], w: 2, t: (v) => `受到的傷害 -${v}（最低 1）` },
-    lowHpCdr: { adj: '困獸', slots: ['amulet', 'ring'], vals: [1], t: (v) => `生命低於一半時，技能冷卻 -${v}` },
-    sleeperDmg: { adj: '暗殺', slots: ['weapon', 'ring'], vals: [1], t: () => '對沉睡中的敵人傷害 x2' },
-    undo: { adj: '時光', slots: ['amulet', 'ring'], vals: [1], w: 3, t: (v) => `每層回溯次數 +${v}` },
-    gasImmune: { adj: '鐵肺', slots: ['armor', 'amulet'], vals: [1], w: 3, t: () => '免疫毒氣' },
+  G.ARMORS = {
+    robe: { name: '布袍', hp: 1 }, leather: { name: '皮甲', hp: 2 }, mail: { name: '鎖甲', hp: 3 }, plate: { name: '板甲', hp: 4 },
+    shroud: { name: '影織斗篷', hp: 1, minIlvl: 3, imp: 'dmgVsFull' },
+    ritual: { name: '儀式長袍', hp: 1, minIlvl: 4, imp: 'skillDmg' },
+    bone: { name: '骨甲', hp: 3, minIlvl: 4, imp: 'killBlock' },
+    scale: { name: '龍鱗甲', hp: 3, minIlvl: 6, imp: 'resFire' },
+    spiked: { name: '棘刺甲', hp: 3, minIlvl: 6, imp: 'thornsP' },
   };
-  // hard caps: growth is horizontal (more options), never a number race
-  G.CAPS = { maxHp: 12, meleeDmg: 2, skillDmg: 2, collision: 3, push: 2, killCdr: 1, waitBlock: 7, killBlock: 3, burnDmg: 2, dmgVsBurning: 2,
-    freezeDur: 2, shatter: 3, chain: 3, range: 2, vision: 3, flaskHeal: 6, flaskKills: 2, flaskMax: 2, goldMul: 8, killHeal: 2, momentum: 4,
-    meleePush: 2, dmgReduce: 1, lowHpCdr: 1, cdr: 1, undo: 3, poisonPlus: 2, bleedPlus: 1, trapMax: 2, wallDur: 3 };
-  G.EXTRA_MODS = { cdr: (v) => `所有技能冷卻 -${v}`, dmgTaken: (v) => `你受到的傷害 +${v}`, burnImmune: () => '免疫燃燒' };
+  G.HELMS = {
+    hood: { name: '兜帽', imp: 'vision' }, ironhelm: { name: '鐵盔', imp: 'maxHp' }, horned: { name: '角盔', minIlvl: 3, imp: 'collision' },
+    plague: { name: '瘟疫面具', minIlvl: 4, imp: 'resPoison' }, bonecrown: { name: '骨冠', minIlvl: 8, imp: 'coreLvl' },
+  };
+  G.GLOVES = {
+    wraps: { name: '布纏', imp: 'meleeDmg' }, gauntlet: { name: '鐵護手', imp: 'waitBlock' }, claws: { name: '獸爪手套', minIlvl: 3, imp: 'bleedPlus' },
+    runeglove: { name: '符文手套', minIlvl: 5, imp: 'castBlock' }, ashglove: { name: '灰燼手套', minIlvl: 6, imp: 'burnDmg' },
+  };
+  G.BOOTS = {
+    sandals: { name: '草鞋', imp: 'moveBlock' }, greaves: { name: '鐵脛甲', imp: 'stability' }, stalker: { name: '潛行靴', minIlvl: 3, imp: 'sleeperDmg' },
+    wader: { name: '涉水靴', minIlvl: 4, imp: 'resCold' }, pilgrim: { name: '朝聖者之靴', minIlvl: 6, imp: 'descendHeal' },
+  };
+  G.AMULETS = {
+    bonependant: { name: '骨墜', imp: 'maxHp' }, amber: { name: '琥珀護符', imp: 'burnDmg' }, obsidian: { name: '黑曜項鍊', minIlvl: 3, imp: 'skillDmg' },
+    jade: { name: '翠玉護符', minIlvl: 4, imp: 'poisonPlus' }, moon: { name: '月光項鍊', minIlvl: 7, imp: 'freezeDur' },
+  };
+  G.RINGS = {
+    ironring: { name: '鐵戒', imp: 'meleeDmg' }, goldring: { name: '金戒', imp: 'goldMul' }, moonstone: { name: '月石戒', minIlvl: 3, imp: 'matFind' },
+    bloodjade: { name: '血玉戒', minIlvl: 4, imp: 'killHeal' }, amethyst: { name: '紫晶戒', minIlvl: 6, imp: 'stormDmg' },
+  };
+  G.BASES = { weapon: G.WEAPONS, armor: G.ARMORS, helm: G.HELMS, gloves: G.GLOVES, boots: G.BOOTS, amulet: G.AMULETS, ring: G.RINGS };
+  G.GEAR_KINDS = ['weapon', 'armor', 'helm', 'gloves', 'boots', 'amulet', 'ring'];
+
+  // ================================================================ gear affixes: tiered (item level gates the tier), rules stay capped
+  const S2 = (t) => 1 + Math.floor((t - 1) / 2), S3 = (t) => 1 + Math.floor((t - 1) / 3), S4 = (t) => 1 + Math.floor((t - 1) / 4), S5 = (t) => 1 + Math.floor((t - 1) / 5);
+  const HP = (t) => 2 + Math.floor(1.5 * (t - 1)), LIN = (t) => t;
+  const ALL = ['weapon', 'armor', 'helm', 'gloves', 'boots', 'amulet', 'ring'];
+  const DEF = ['armor', 'helm', 'gloves', 'boots', 'amulet', 'ring'];
+  G.AFFIXES = {
+    maxHp: { adj: '堅韌', slots: ['armor', 'helm', 'boots', 'gloves', 'amulet', 'ring'], w: 9, tv: HP, t: (v) => `最大生命 +${v}` },
+    meleeDmg: { adj: '銳利', slots: ['weapon', 'ring', 'gloves'], w: 6, tv: S2, t: (v) => `近戰傷害 +${v}` },
+    skillDmg: { adj: '奧術', slots: ['amulet', 'weapon', 'helm'], w: 4, tv: S3, t: (v) => `有傷害的技能傷害 +${v}` },
+    fireDmg: { adj: '焚火', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有烈焰的技能傷害 +${v}` },
+    frostDmg: { adj: '凜冬', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有寒霜的技能傷害 +${v}` },
+    stormDmg: { adj: '雷殛', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有雷霆的技能傷害 +${v}` },
+    poisonDmg: { adj: '蝕骨', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有劇毒的技能傷害 +${v}` },
+    bleedDmg: { adj: '血刃', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有撕裂的技能傷害 +${v}` },
+    voidDmg: { adj: '虛無', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有虛空的技能傷害 +${v}` },
+    earthDmg: { adj: '岩心', slots: ['amulet', 'ring', 'helm', 'gloves', 'weapon'], w: 3, tv: S3, t: (v) => `帶有岩脈的技能傷害 +${v}` },
+    collision: { adj: '撼動', slots: ['weapon', 'armor', 'gloves', 'boots', 'amulet', 'ring'], w: 5, tv: S2, t: (v) => `你造成的撞擊傷害 +${v}` },
+    eliteDmg: { adj: '弒王', slots: ['weapon', 'ring', 'gloves', 'helm'], w: 4, tv: S2, t: (v) => `對精英與首領傷害 +${v}` },
+    dmgVsFull: { adj: '先手', slots: ['weapon', 'ring', 'boots'], w: 4, tv: S2, t: (v) => `對滿血的敵人傷害 +${v}` },
+    lowHpDmg: { adj: '絕境', slots: ['amulet', 'ring', 'armor'], w: 3, tv: S2, t: (v) => `你生命低於一半時，造成的傷害 +${v}` },
+    explodeDmg: { adj: '爆燃', slots: ['amulet', 'ring', 'gloves', 'armor'], w: 3, tv: S2, t: (v) => `你引發的爆炸傷害 +${v}` },
+    push: { adj: '強襲', slots: ['weapon', 'amulet', 'gloves'], w: 3, fix: [1], t: (v) => `技能推擊距離 +${v}` },
+    killCdr: { adj: '迴旋', slots: ['ring', 'amulet', 'helm'], w: 3, fix: [1], t: (v) => `擊殺敵人時，所有技能冷卻 -${v}` },
+    waitBlock: { adj: '守望', slots: ['armor', 'ring', 'helm', 'boots', 'gloves'], w: 5, tv: (t) => 1 + t, t: (v) => `原地等待時獲得 ${v} 格擋` },
+    killBlock: { adj: '鋼鐵', slots: ['armor', 'ring', 'gloves'], w: 5, tv: S2, t: (v) => `擊殺敵人時獲得 ${v} 格擋` },
+    castBlock: { adj: '咒甲', slots: ['armor', 'gloves', 'helm', 'amulet'], w: 4, tv: S2, t: (v) => `施放技能時獲得 ${v} 格擋` },
+    moveBlock: { adj: '迅身', slots: ['boots', 'armor'], w: 4, tv: S3, t: (v) => `每移動一步獲得 ${v} 格擋` },
+    thornsP: { adj: '荊棘', slots: ['armor', 'helm', 'gloves'], w: 4, tv: S2, t: (v) => `受到近戰攻擊時，對攻擊者造成 ${v} 傷害` },
+    regen: { adj: '再生', slots: ['armor', 'helm', 'amulet', 'ring'], w: 4, tv: S3, t: (v) => `每 3 回合回復 ${v} 生命` },
+    burnDmg: { adj: '餘燼', slots: ['amulet', 'ring', 'gloves'], w: 4, tv: S3, t: (v) => `敵人受到的燃燒傷害 +${v}` },
+    burnDur: { adj: '長燃', slots: ['amulet', 'ring', 'gloves'], w: 2, fix: [1], t: (v) => `你施加的燃燒持續 +${v} 回合` },
+    dmgVsBurning: { adj: '焚滅', slots: ['weapon', 'ring', 'gloves'], w: 4, tv: S2, t: (v) => `對燃燒中的敵人傷害 +${v}` },
+    freezeDur: { adj: '冬眠', slots: ['amulet', 'ring', 'helm'], w: 3, fix: [1], t: (v) => `冰凍持續 +${v} 回合` },
+    shatter: { adj: '碎冰', slots: ['weapon', 'ring', 'gloves'], w: 4, tv: S2, t: (v) => `碎冰額外傷害 +${v}` },
+    chain: { adj: '雷鳴', slots: ['amulet', 'ring', 'gloves'], w: 3, fix: [1], t: (v) => `雷霆連鎖目標 +${v}` },
+    range: { adj: '遠見', slots: ['amulet', 'helm'], w: 3, fix: [1], t: (v) => `技能射程 +${v}` },
+    vision: { adj: '明察', slots: ['armor', 'amulet', 'helm'], w: 3, fix: [1, 2], t: (v) => `視野 +${v}` },
+    flaskHeal: { adj: '藥師', slots: ['armor', 'amulet', 'ring', 'gloves'], w: 4, tv: (t) => 2 * t, t: (v) => `血瓶回復量 +${v}` },
+    flaskKills: { adj: '收割', slots: ['ring', 'amulet'], w: 3, fix: [1], t: (v) => `血瓶充能所需擊殺 -${v}` },
+    flaskMax: { adj: '豐饒', slots: ['armor', 'amulet'], w: 2, fix: [1], t: (v) => `血瓶上限 +${v}` },
+    cdOnFlask: { adj: '醒神', slots: ['amulet', 'ring'], w: 2, fix: [1, 2], t: (v) => `喝血瓶時，所有技能冷卻 -${v}` },
+    goldMul: { adj: '貪婪', slots: ALL, w: 4, tv: LIN, t: (v) => `金幣獲取 +${v * 25}%` },
+    matFind: { adj: '拾荒', slots: ['ring', 'amulet', 'helm', 'boots'], w: 3, tv: LIN, t: (v) => `通貨掉落率 +${v * 10}%` },
+    rarityFind: { adj: '尋寶', slots: ['ring', 'amulet', 'helm'], w: 3, tv: S2, t: (v) => `找到的物品稀有度 +${v}` },
+    runeXp: { adj: '博學', slots: ['amulet', 'helm', 'gloves'], w: 3, tv: LIN, t: (v) => `符文獲得的經驗 +${v * 10}%` },
+    coreLvl: { adj: '大師', slots: ['amulet', 'helm'], w: 2, tv: S5, t: (v) => `所有核心符文等級 +${v}` },
+    supLvl: { adj: '共鳴', slots: ['amulet', 'gloves', 'ring'], w: 2, tv: S5, t: (v) => `所有支援符文等級 +${v}` },
+    killHeal: { adj: '吸血', slots: ['weapon', 'ring', 'gloves'], w: 4, tv: S3, t: (v) => `擊殺敵人時回復 ${v} 生命` },
+    momentum: { adj: '疾風', slots: ['weapon', 'boots'], w: 3, tv: (t) => 1 + S2(t), t: (v) => `每移動一步，下次近戰傷害 +1（最多 +${v}）` },
+    meleeBurn: { adj: '烈焰', slots: ['weapon', 'gloves'], w: 3, fix: [1], t: () => '近戰攻擊點燃目標' },
+    meleeMark: { adj: '獵印', slots: ['weapon', 'gloves'], w: 3, fix: [1], t: () => '近戰攻擊標記目標（下次受到的傷害加倍）' },
+    meleePush: { adj: '震退', slots: ['weapon', 'gloves'], w: 3, fix: [1], t: (v) => `近戰攻擊擊退 ${v} 格` },
+    meleePoison: { adj: '淬毒', slots: ['weapon', 'gloves'], w: 3, fix: [1], t: () => '近戰攻擊施加 2 層劇毒' },
+    meleeBleed: { adj: '鋸齒', slots: ['weapon', 'gloves'], w: 3, fix: [1], t: () => '近戰攻擊造成流血' },
+    poisonPlus: { adj: '瘟疫', slots: ['amulet', 'ring', 'gloves'], w: 4, tv: S3, t: (v) => `你施加的劇毒層數 +${v}` },
+    bleedPlus: { adj: '血腥', slots: ['weapon', 'ring', 'gloves'], w: 4, tv: S3, t: (v) => `敵人的流血傷害 +${v}` },
+    trapMax: { adj: '陷阱', slots: ['amulet', 'ring', 'boots'], w: 2, fix: [1], t: (v) => `符文陷阱上限 +${v}` },
+    trapDmg: { adj: '伏擊', slots: ['amulet', 'ring', 'boots'], w: 3, tv: S2, t: (v) => `符文陷阱傷害 +${v}` },
+    allyDmg: { adj: '統御', slots: ['amulet', 'ring', 'helm'], w: 3, tv: S2, t: (v) => `盟友與骷髏的傷害 +${v}` },
+    allyHp: { adj: '庇護', slots: ['amulet', 'armor', 'helm'], w: 3, tv: HP, t: (v) => `盟友與骷髏的生命 +${v}` },
+    killBurst: { adj: '屍爆', slots: ['weapon', 'gloves'], w: 2, tv: S3, t: (v) => `你擊殺的敵人屍體爆炸，對周圍造成 ${v} 傷害` },
+    collisionStun: { adj: '震懾', slots: ['gloves', 'boots'], w: 1, fix: [1], t: () => '你造成撞擊時，使被撞的敵人震暈' },
+    wallDur: { adj: '築城', slots: ['armor', 'amulet', 'boots'], w: 2, fix: [1, 2], t: (v) => `你造出的石牆與裂隙多持續 ${v} 回合` },
+    lastStand: { adj: '不屈', slots: ['armor', 'amulet', 'helm'], w: 2, fix: [1], t: () => '每層一次：受到致命傷害時保留 1 生命' },
+    dmgReduce: { adj: '鐵壁', slots: ['armor', 'helm'], w: 2, tv: S4, t: (v) => `受到的傷害 -${v}（最低 1）` },
+    resFire: { adj: '抗焰', slots: DEF, w: 3, tv: S3, t: (v) => `受到的火焰傷害 -${v}` },
+    resCold: { adj: '抗凍', slots: DEF, w: 3, tv: S3, t: (v) => `受到的冰霜傷害 -${v}` },
+    resStorm: { adj: '抗雷', slots: DEF, w: 3, tv: S3, t: (v) => `受到的雷霆傷害 -${v}` },
+    resPoison: { adj: '抗毒', slots: DEF, w: 3, tv: S3, t: (v) => `受到的劇毒傷害 -${v}` },
+    stability: { adj: '穩固', slots: ['boots', 'armor'], w: 3, fix: [1], t: (v) => `你被推動的距離 -${v}` },
+    descendHeal: { adj: '朝聖', slots: ['boots', 'amulet', 'armor'], w: 3, tv: (t) => 2 + 2 * t, t: (v) => `進入新的樓層時回復 ${v} 生命` },
+    lowHpCdr: { adj: '困獸', slots: ['amulet', 'ring', 'helm'], w: 3, fix: [1], t: (v) => `生命低於一半時，技能冷卻 -${v}` },
+    sleeperDmg: { adj: '暗殺', slots: ['weapon', 'ring', 'boots'], w: 3, fix: [1], t: () => '對沉睡中的敵人傷害 x2' },
+    undo: { adj: '時光', slots: ['amulet', 'ring'], w: 2, fix: [1], t: (v) => `每層回溯次數 +${v}` },
+    gasImmune: { adj: '鐵肺', slots: ['armor', 'amulet', 'helm'], w: 2, fix: [1], t: () => '免疫毒氣' },
+  };
+  // hard caps for rule-bending modifiers; plain numbers grow with tiers instead
+  G.CAPS = { push: 2, killCdr: 1, freezeDur: 2, chain: 3, range: 2, vision: 3, flaskKills: 2, flaskMax: 2, cdOnFlask: 3, undo: 2, trapMax: 2, wallDur: 3,
+    lowHpCdr: 1, cdr: 2, meleePush: 2, stability: 2, coreLvl: 4, supLvl: 4, burnDur: 2, dmgReduce: 5, matFind: 30, rarityFind: 12, runeXp: 30,
+    momentum: 8, lastStand: 1, sleeperDmg: 1, gasImmune: 1, collisionStun: 1, meleeBurn: 1, meleeMark: 1, meleePoison: 1, meleeBleed: 1 };
+  G.EXTRA_MODS = { cdr: (v) => `所有技能冷卻 -${v}`, dmgTaken: (v) => `你受到的傷害 +${v}`, burnImmune: () => '免疫燃燒', maxHpPct: (v) => `最大生命 ${v > 0 ? '+' : ''}${v}%`,
+    dmgTakenPct: (v) => `你受到的傷害 +${v}%`, allDmg: (v) => `你造成的所有傷害 +${v}`, flaskLess: (v) => `血瓶回復量 -${v}`, cdPlus: (v) => `所有技能冷卻 +${v}` };
+  G.affixTier = (ilvl) => 1 + Math.floor(Math.max(0, ilvl) / 4);
+  G.implicitTier = (ilvl) => 1 + Math.floor(Math.max(0, ilvl) / 5);
+  G.affixVal = (k, t) => { const A = G.AFFIXES[k]; return A.tv ? A.tv(Math.max(1, t)) : A.fix[Math.min(A.fix.length - 1, Math.max(0, t - 1))]; };
+  G.TIER_ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+  G.roman = (n) => G.TIER_ROMAN[n] || String(n);
+
+  // corrupted implicits (only from 腐化之血)
+  G.CORRUPT_MODS = [
+    { k: 'coreLvl', v: 1 }, { k: 'supLvl', v: 1 }, { k: 'cdr', v: 1 }, { k: 'maxHpPct', v: 15 }, { k: 'allDmg', v: 1 }, { k: 'range', v: 1 },
+    { k: 'push', v: 1 }, { k: 'chain', v: 1 }, { k: 'freezeDur', v: 1 }, { k: 'killCdr', v: 1 }, { k: 'flaskMax', v: 1 }, { k: 'lastStand', v: 1 },
+  ];
+  G.CURSE_MODS = [{ k: 'dmgTaken', v: 1 }, { k: 'dmgTakenPct', v: 15 }, { k: 'flaskLess', v: 4 }, { k: 'cdPlus', v: 1 }, { k: 'maxHpPct', v: -15 }];
 
   // ================================================================ legendaries (rule benders)
   G.LEGENDS = {
@@ -299,6 +394,25 @@
     tempestRing: { name: '風暴之眼', slot: 'amulet', desc: '雷霆連鎖目標 +1，連鎖距離無限（視線內）。' },
     earthGrip: { name: '大地之握', slot: 'weapon', base: 'hammer', desc: '你造成撞擊時，撞擊點周圍 1 格的其他敵人也受到 1 傷害。' },
     chrono: { name: '時之裂隙', slot: 'amulet', desc: '每層第一個施放的技能不進入冷卻。擊殺精英或首領時，所有技能冷卻歸零。' },
+    // ---- deeper legends (new slots & systems)
+    deathMask: { name: '死神面具', slot: 'helm', base: 'bonecrown', desc: '你生命低於 30% 時，你造成的所有傷害 x2。', lore: '「戴上它的人，都說聽見了自己的喪鐘。」' },
+    seerHood: { name: '先知兜帽', slot: 'helm', base: 'hood', desc: '視野 +3，「無光」與蒸汽不再遮蔽你的視線。敵人的延遲攻擊顯示倒數。', lore: '黑暗只是另一種顏色。' },
+    lichCrown: { name: '巫妖之冠', slot: 'helm', base: 'bonecrown', desc: '骷髏上限 +2。你的盟友死亡時爆炸，對周圍造成 3 傷害。', lore: '死者效忠的不是你，而是冠冕。' },
+    midas: { name: '點金之手', slot: 'gloves', base: 'gauntlet', desc: '擊殺掉落的金幣 x2。你每持有 150 金幣，造成的所有傷害 +1（最多 +5）。', lore: '貪婪是最誠實的力量。' },
+    stormGrip: { name: '雷握', slot: 'gloves', base: 'runeglove', desc: '近戰攻擊放出雷霆，連鎖 2 名敵人。帶有雷霆的技能冷卻 -1。', lore: '手套裡封著一場永不停歇的暴風雨。' },
+    gravedigger: { name: '掘墓人之手', slot: 'gloves', base: 'claws', desc: '屍體不會腐朽。你周圍 3 格內每有一具屍體，技能傷害 +1（最多 +4）。', lore: '他從不嫌棄任何材料。' },
+    frostbite: { name: '霜咬', slot: 'gloves', base: 'wraps', desc: '被冰凍的敵人每回合受到 2 傷害。碎冰時冰凍周圍 1 格的敵人。', lore: '' },
+    windwalker: { name: '風行者', slot: 'boots', base: 'sandals', desc: '每 3 回合，你的下一次移動不消耗回合。', lore: '風從不等待任何人。' },
+    abyssStep: { name: '深淵之踵', slot: 'boots', base: 'greaves', desc: '你推落深淵的敵人：回復 3 生命，所有技能冷卻 -1。', lore: '每一次墜落，都是獻給深淵的祭品。' },
+    quakeStep: { name: '震地長靴', slot: 'boots', base: 'greaves', desc: '你移動後，周圍 1 格的敵人受到 1 傷害並被推開 1 格。', lore: '' },
+    soulEater: { name: '噬魂者', slot: 'weapon', base: 'scythe', desc: '本層每擊殺 4 名敵人，你的近戰傷害 +1（本層有效）。', lore: '它餓。它一直都餓。' },
+    butcher: { name: '屠夫巨刃', slot: 'weapon', base: 'greatsword', desc: '近戰擊殺的敵人屍體爆炸，對周圍 3x3 造成你的近戰傷害。', lore: '肉鋪後門的地板永遠是濕的。' },
+    heartAbyss: { name: '深淵之心', slot: 'amulet', base: 'obsidian', desc: '所有核心與支援符文等級 +2。血瓶上限 -1。', lore: '它在你胸口跳動——不是你的心跳。' },
+    voidHeart: { name: '虛無之核', slot: 'amulet', base: 'moon', desc: '虛空的拉扯範圍 +1。被拉扯而撞在一起的單位額外受到 2 傷害。', lore: '' },
+    bloodOath: { name: '血誓之戒', slot: 'ring', base: 'bloodjade', desc: '所有技能冷卻 -2。每次施放技能失去 10% 最大生命。', lore: '以血立誓，以血償還。' },
+    fateChain: { name: '命運鎖鏈', slot: 'ring', base: 'ironring', desc: '鎖魂多連結 1 名敵人，持續 +2 回合。被連結的敵人分攤的傷害 x2。', lore: '' },
+    thunderPlate: { name: '雷霆胸甲', slot: 'armor', base: 'mail', desc: '受到攻擊時，對攻擊者放出雷霆（連鎖 2）。你免疫雷霆傷害。', lore: '' },
+    corpseLord: { name: '屍王之袍', slot: 'armor', base: 'ritual', desc: '骷髏上限 +2，骷髏生命 x2。擊殺時所有骷髏回復 2 生命。', lore: '他統治的國度，人口只增不減。' },
   };
 
   // ================================================================ shrine boons
@@ -336,9 +450,12 @@
   };
 
   G.BASE_POOL = {
-    cores: ['bolt', 'shove', 'dash', 'nova', 'blink', 'hook', 'quake', 'barrier', 'whirl', 'leap', 'grenade', 'throw', 'breath', 'rune'],
-    supports: ['fire', 'frost', 'storm', 'force', 'power', 'haste', 'pierce', 'fork', 'reach', 'poison', 'bleed', 'earth', 'pull', 'execute', 'spread'],
-    legends: ['echoCrown', 'frostHeart', 'infernal', 'magnet', 'unmoving', 'reaver', 'hourglass', 'emberWalk', 'galeRing', 'harvester', 'frostStep', 'earthGrip', 'mirrorShield'],
+    cores: ['bolt', 'shove', 'dash', 'nova', 'blink', 'hook', 'quake', 'barrier', 'whirl', 'leap', 'grenade', 'throw', 'breath', 'rune',
+      'raise', 'corpseBlast', 'bloodLance', 'reap', 'arc', 'glacier', 'boomerang'],
+    supports: ['fire', 'frost', 'storm', 'force', 'power', 'haste', 'pierce', 'fork', 'reach', 'poison', 'bleed', 'earth', 'pull', 'execute', 'spread',
+      'root', 'daze', 'chainHit', 'overload', 'cull', 'combust', 'brittle', 'ward', 'impale', 'scavenge'],
+    legends: ['echoCrown', 'frostHeart', 'infernal', 'magnet', 'unmoving', 'reaver', 'hourglass', 'emberWalk', 'galeRing', 'harvester', 'frostStep', 'earthGrip', 'mirrorShield',
+      'deathMask', 'midas', 'windwalker', 'soulEater', 'heartAbyss', 'thunderPlate', 'corpseLord', 'gravedigger', 'quakeStep', 'frostbite'],
     origins: ['wanderer', 'runeling'],
   };
   G.UNLOCKS = [
@@ -379,6 +496,25 @@
     { id: 'l_puppeteer', kind: 'legends', key: 'puppeteer', cost: 20, name: '傳奇：傀儡師之線' },
     { id: 'l_tempestRing', kind: 'legends', key: 'tempestRing', cost: 20, name: '傳奇：風暴之眼' },
     { id: 'l_chrono', kind: 'legends', key: 'chrono', cost: 25, name: '傳奇：時之裂隙' },
+    { id: 'c_quagmire', kind: 'cores', key: 'quagmire', cost: 15, name: '核心符文：泥淖' },
+    { id: 'c_stasis', kind: 'cores', key: 'stasis', cost: 20, name: '核心符文：時滯' },
+    { id: 'c_gravityWell', kind: 'cores', key: 'gravityWell', cost: 22, name: '核心符文：引力井' },
+    { id: 'c_tether', kind: 'cores', key: 'tether', cost: 22, name: '核心符文：鎖魂' },
+    { id: 'c_curse', kind: 'cores', key: 'curse', cost: 18, name: '核心符文：凋零詛咒' },
+    { id: 's_ruin', kind: 'supports', key: 'ruin', cost: 15, name: '支援符文：毀滅' },
+    { id: 's_knockdown', kind: 'supports', key: 'knockdown', cost: 15, name: '支援符文：擊倒' },
+    { id: 's_contagion', kind: 'supports', key: 'contagion', cost: 18, name: '支援符文：傳染' },
+    { id: 's_expose', kind: 'supports', key: 'expose', cost: 18, name: '支援符文：曝露' },
+    { id: 's_grave', kind: 'supports', key: 'grave', cost: 18, name: '支援符文：墳爆' },
+    { id: 'l_seerHood', kind: 'legends', key: 'seerHood', cost: 20, name: '傳奇：先知兜帽' },
+    { id: 'l_lichCrown', kind: 'legends', key: 'lichCrown', cost: 22, name: '傳奇：巫妖之冠' },
+    { id: 'l_stormGrip', kind: 'legends', key: 'stormGrip', cost: 20, name: '傳奇：雷握' },
+    { id: 'l_abyssStep', kind: 'legends', key: 'abyssStep', cost: 20, name: '傳奇：深淵之踵' },
+    { id: 'l_butcher', kind: 'legends', key: 'butcher', cost: 22, name: '傳奇：屠夫巨刃' },
+    { id: 'l_voidHeart', kind: 'legends', key: 'voidHeart', cost: 20, name: '傳奇：虛無之核' },
+    { id: 'l_bloodOath', kind: 'legends', key: 'bloodOath', cost: 25, name: '傳奇：血誓之戒' },
+    { id: 'l_fateChain', kind: 'legends', key: 'fateChain', cost: 22, name: '傳奇：命運鎖鏈' },
+    { id: 'p_stash', kind: 'perks', key: 'mats', cost: 30, name: '拾荒者的行囊：開局獲得一份基礎通貨' },
     { id: 'p_undo', kind: 'perks', key: 'undo', cost: 40, name: '時之刻印：每層基礎回溯 +1' },
     { id: 'p_flask', kind: 'perks', key: 'flask', cost: 30, name: '藥師之誓：開局血瓶 +1' },
     { id: 'p_bag', kind: 'perks', key: 'socket', cost: 35, name: '刻印之手：起始技能石板 +1 插槽' },
@@ -386,8 +522,11 @@
 
   G.RARITY = ['普通', '魔法', '稀有', '傳奇'];
   G.RCOL = ['#cfc8bb', '#7896ff', '#f2d256', '#ff8c2e'];
-  G.GEAR_SLOTS = ['weapon', 'armor', 'amulet', 'ring1', 'ring2'];
-  G.SLOT_NAMES = { weapon: '武器', armor: '護甲', amulet: '護符', ring: '戒指', ring1: '戒指', ring2: '戒指', tablet: '技能石板', support: '支援符文' };
+  G.GEAR_SLOTS = ['weapon', 'helm', 'armor', 'gloves', 'boots', 'amulet', 'ring1', 'ring2'];
+  G.SLOT_NAMES = { weapon: '武器', armor: '護甲', helm: '頭盔', gloves: '手套', boots: '靴子', amulet: '護符', ring: '戒指', ring1: '戒指', ring2: '戒指', tablet: '技能石板', support: '支援符文', mat: '通貨' };
+  G.RARITY = ['普通', '魔法', '稀有', '傳奇'];
+  G.MAX_AFFIX = [0, 2, 4, 2];
   G.RARE_A = ['血月', '灰燼', '亡誓', '深淵', '寂靜', '裂魂', '暮光', '冥河', '鐵棘', '碎星', '霜歌', '黑曜', '古王', '餓狼', '殘燭', '無名', '瘴沼', '熔心', '雷殛', '虛像'];
+  G.RARE_NAME = ['屠戮者', '食骨者', '哀嚎者', '剝皮者', '守墓人', '飢餓者', '無眠者', '腐心者', '拷問者', '低語者', '血誓者', '碎顱者'];
   G.RARE_B = ['之牙', '之誓', '之握', '之眼', '之冠', '之心', '之痕', '之歌', '之怒', '之環', '之影', '之息', '之鏈', '之鑰'];
 })();

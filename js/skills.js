@@ -57,51 +57,171 @@
       desc: (s) => `立即獲得 4 格擋。支援的元素與狀態效果會作用於周圍 ${s.fork ? 2 : 1} 格的所有單位。` },
   };
 
+  // ---- new cores (appended to the same table)
+  Object.assign(G.CORES, {
+    raise: { name: '喚屍', cd: 3, dmg: 2, range: 5, target: 'tile', tags: ['hit', 'dmg', 'fork', 'range'],
+      desc: (s) => `從 ${s.range} 格內的一具屍體喚起骷髏戰士（攻擊 ${s.dmg}、生命 ${G.skelHp ? G.skelHp(s) : '?'}，最多 ${2 + (s.fork ? 1 : 0)} 具）。骷髏的攻擊附帶這塊石板的支援效果。` },
+    corpseBlast: { name: '屍爆', cd: 3, dmg: 2, push: 1, range: 5, target: 'tile', tags: ['hit', 'dmg', 'push', 'fork', 'range', 'end'],
+      desc: (s) => `引爆 ${s.range} 格內的一具屍體，對 ${s.fork ? '5x5' : '3x3'} 範圍造成 ${s.dmg} +（屍體最大生命的一半）傷害並推開 ${s.push} 格。你不會被炸到。` },
+    bloodLance: { name: '血矛', cd: 2, dmg: 4, range: 5, target: 'dir', tags: ['hit', 'dmg', 'push', 'fork', 'range', 'dir'],
+      desc: (s) => `失去 15% 最大生命，擲出貫穿的血矛（射程 ${s.range}），對直線上所有單位造成 ${s.dmg} 傷害${s.push ? `並推開 ${s.push} 格` : ''}。` },
+    reap: { name: '收割', cd: 2, dmg: 2, target: 'dir', tags: ['hit', 'dmg', 'push', 'fork', 'dir'],
+      desc: (s) => `揮鐮橫掃面前 ${s.fork ? 5 : 3} 格，造成 ${s.dmg} 傷害。命中後生命低於 ${Math.max(20, s.cull || 0)}% 的敵人直接被收割（首領除外）。` },
+    arc: { name: '電弧', cd: 3, dmg: 1, range: 5, target: 'tile', tags: ['hit', 'dmg', 'fork', 'range'],
+      desc: (s) => `對 ${s.range} 格內的一名敵人放出電弧，造成 ${s.dmg} 傷害，並沿著「彼此相鄰」的敵人一路傳下去（最多 ${s.fork ? 9 : 6} 個）。敵人擠在一起時威力驚人。` },
+    glacier: { name: '冰原', cd: 4, push: 1, range: 4, target: 'tile', tags: ['hit', 'push', 'fork', 'range'],
+      desc: (s) => `把 ${s.range} 格內 ${s.fork ? '5x5' : '3x3'} 的地面凍成冰面（熔岩冷卻、火焰熄滅），範圍內的單位被推離中心 ${s.push} 格——在冰上會一路滑行。` },
+    quagmire: { name: '泥淖', cd: 4, range: 4, dur: 2, target: 'tile', tags: ['hit', 'fork', 'range'],
+      desc: (s) => `把 ${s.range} 格內 ${s.fork ? '5x5' : '3x3'} 的地面化為泥沼，範圍內的敵人定身 ${s.dur} 回合。泥沼會停下一切滑行與擊退。` },
+    stasis: { name: '時滯', cd: 4, range: 5, dur: 1, target: 'tile', tags: ['hit', 'fork', 'range'],
+      desc: (s) => `讓 ${s.range} 格內一名敵人「已宣告的攻擊」延後 ${s.dur} 回合${s.fork ? '（相鄰的敵人也會）' : ''}；沒有宣告攻擊的目標改為定身 2 回合。` },
+    gravityWell: { name: '引力井', cd: 5, range: 5, dur: 3, target: 'tile', tags: ['hit', 'fork', 'range'],
+      desc: (s) => `在 ${s.range} 格內放置引力井，持續 ${s.dur} 回合：每回合開始時把周圍 ${s.fork ? 3 : 2} 格內的單位往中心拉 1 格，並施加支援效果。` },
+    boomerang: { name: '迴旋刃', cd: 2, dmg: 1, range: 4, target: 'dir', tags: ['hit', 'dmg', 'fork', 'range', 'dir'],
+      desc: (s) => `擲出貫穿的迴旋刃（射程 ${s.range}），去程與回程各命中一次路徑上的所有單位，每次 ${s.dmg} 傷害。` },
+    tether: { name: '鎖魂', cd: 4, range: 5, dur: 3, target: 'tile', tags: ['hit', 'fork', 'range'],
+      desc: (s) => `把 ${s.range} 格內一名敵人與它 3 格內最近的 ${s.fork ? 2 : 1} 名敵人鎖在一起 ${s.dur} 回合：任何一個受到傷害時，其他被鎖住的也受到同等傷害。` },
+    curse: { name: '凋零詛咒', cd: 4, range: 5, dur: 3, target: 'tile', tags: ['hit', 'fork', 'range'],
+      desc: (s) => `詛咒 ${s.range} 格內 ${s.fork ? '5x5' : '3x3'} 的所有敵人 ${s.dur} 回合：受到的所有傷害 +50%。` },
+  });
+
+  // ================================================================ supports (rank 1-5 grows with the gem's level)
+  const DMGR = (r) => Math.floor((r - 1) / 2);
   G.SUPPORTS = {
-    fire: { name: '烈焰', color: '#ff7a2a', req: 'hit', desc: '命中時點燃目標（3 回合，每回合 1 傷害）。地形：枯草荊棘燃燒、油漬爆燃、毒氣爆燃、冰融化、水化為蒸汽。點燃中毒的目標會引發毒爆。', mod: (s) => { s.fire = 1; } },
-    frost: { name: '寒霜', color: '#7ad8ff', req: 'hit', desc: '命中時冰凍目標：跳過它的下一次行動，並取消它已宣告的攻擊。地形：水結冰、火熄滅、熔岩冷卻、蒸汽消散。', mod: (s) => { s.frost = 1; } },
-    storm: { name: '雷霆', color: '#f0e060', req: 'hit', desc: '命中時電流連鎖至 3 格內最近的 1 名敵人（1 傷害）。命中水中或金屬上的單位時，電流傳導整片區域。會觸發雷霆塔。', mod: (s) => { s.storm = 1; } },
-    poison: { name: '劇毒', color: '#a0e040', req: 'hit', desc: '命中時施加 2 層劇毒（每回合 1 傷害並減少 1 層，可疊加）。點燃中毒的單位會毒爆。地形：水面冒出毒氣。', mod: (s) => { s.poison = 1; } },
-    bleed: { name: '撕裂', color: '#ff4a5a', req: 'hit', desc: '命中時造成 3 回合流血：單位每移動一格（包括被推動）受到 1 傷害。與推擊、拉扯是絕配。', mod: (s) => { s.bleed = 1; } },
-    earth: { name: '岩脈', color: '#c8a070', req: 'hit', desc: '命中時在目標「被推的方向」或身後升起石牆——推擊立刻變成撞牆。地形：填平深淵、冷卻熔岩。', mod: (s) => { s.earth = 1; } },
-    void: { name: '虛空', color: '#b080ff', req: 'hit', desc: '命中單位後，把它周圍 2 格內的其他單位往它拉近 1 格（會撞在一起）。', mod: (s) => { s.void = 1; } },
-    force: { name: '重擊', color: '#c8a880', req: 'push', desc: '推擊距離 +1。', mod: (s) => { s.push += 1; } },
-    pull: { name: '牽引', color: '#d0b0ff', req: 'push', desc: '推擊改為「拉向你」。', mod: (s) => { s.pull = 1; } },
-    power: { name: '增幅', color: '#ff5a5a', req: 'dmg', desc: '傷害 +1，冷卻 +1。', mod: (s) => { s.dmg += 1; s.cd += 1; } },
-    execute: { name: '處決', color: '#ff8080', req: 'dmg', desc: '對生命值在一半以下的目標傷害 +2。', mod: (s) => { s.execute = 1; } },
-    sacrifice: { name: '獻祭', color: '#e04060', desc: '施放時失去 2 生命。傷害 +2（若有傷害），冷卻 -1。', mod: (s) => { s.sacrifice = 1; if (s.dmg > 0 || G.CORES[s.core].tags.indexOf('dmg') >= 0) s.dmg += 2; s.cd -= 1; } },
-    haste: { name: '迅捷', color: '#8cf0a0', desc: '冷卻 -1（最少 1）。', mod: (s) => { s.cd -= 1; } },
-    pierce: { name: '穿透', color: '#e0e0ff', req: 'pierce', desc: '射擊：貫穿所有單位。疾走：穿過路上的敵人並對每一個造成傷害。', mod: (s) => { s.pierce = 1; } },
-    fork: { name: '分岔', color: '#d0a0ff', req: 'fork', desc: '方向技能額外朝左右 45° 各施放一次；範圍技能的範圍擴大；扭轉改為 180°。', mod: (s) => { s.fork = 1; } },
-    mirror: { name: '鏡射', color: '#c0e0ff', req: 'dir', desc: '方向技能同時朝正後方施放一次。', mod: (s) => { s.mirror = 1; } },
-    echo: { name: '回響', color: '#a0c0ff', desc: '技能連續施放兩次。冷卻 +2。', mod: (s) => { s.echo = 1; s.cd += 2; } },
-    leech: { name: '汲取', color: '#ff7090', req: 'hit', desc: '此技能每擊殺一名敵人，回復 2 生命。', mod: (s) => { s.leech = 1; } },
-    siphon: { name: '汲能', color: '#80e0ff', req: 'hit', desc: '每命中一名敵人，你其他技能的冷卻 -1（每次施放最多 -2）。', mod: (s) => { s.siphon = 1; } },
-    mark: { name: '獵印', color: '#ff9090', req: 'hit', desc: '命中時標記目標：它下一次受到的傷害加倍。', mod: (s) => { s.mark = 1; } },
-    spread: { name: '擴散', color: '#b0f0a0', req: 'hit', desc: '施加的燃燒、冰凍、劇毒、流血與標記，也會擴散到目標相鄰的敵人。', mod: (s) => { s.spread = 1; } },
-    sunder: { name: '破甲', color: '#e0c0a0', req: 'hit', desc: '命中前移除目標的護盾與格擋，並無視騎士的盾牌。', mod: (s) => { s.sunder = 1; } },
-    slick: { name: '油膩', color: '#9a7ac0', desc: '在受影響的格子與你離開的格子留下油漬。', mod: (s) => { s.slick = 1; } },
-    burst: { name: '爆裂', color: '#ffb060', req: 'end', desc: '在技能的終點周圍 1 格造成 1 傷害（套用元素效果）。', mod: (s) => { s.burst = 1; } },
-    reach: { name: '延伸', color: '#90d0d0', req: 'range', desc: '射程 +2。', mod: (s) => { s.range += 2; } },
+    fire: { name: '烈焰', color: '#ff7a2a', req: 'hit', desc: '命中時點燃目標（每回合受到燃燒傷害）。地形：枯草荊棘燃燒、油漬爆燃、毒氣爆燃、冰融化、水化為蒸汽。點燃中毒的目標會引發毒爆。', rt: (r) => `燃燒持續 ${2 + r} 回合`, mod: (s, r) => { s.fire = 1; s.burnT = Math.max(s.burnT || 0, 2 + r); } },
+    frost: { name: '寒霜', color: '#7ad8ff', req: 'hit', desc: '命中時冰凍目標：跳過它的下一次行動，並取消它已宣告的攻擊。地形：水結冰、火熄滅、熔岩冷卻、蒸汽消散。', rt: (r) => `冰凍持續 +${Math.floor((r - 1) / 2)}`, mod: (s, r) => { s.frost = 1; s.frzPlus = Math.floor((r - 1) / 2); } },
+    storm: { name: '雷霆', color: '#f0e060', req: 'hit', desc: '命中時電流連鎖至 3 格內最近的敵人。命中水中或金屬上的單位時，電流傳導整片區域。會觸發雷霆塔。', rt: (r) => `連鎖 ${r} 名敵人，每次 ${1 + DMGR(r)} 傷害`, mod: (s, r) => { s.storm = 1; s.chainN = Math.max(s.chainN || 0, r); s.chainDmg = Math.max(s.chainDmg || 0, 1 + DMGR(r)); } },
+    poison: { name: '劇毒', color: '#a0e040', req: 'hit', desc: '命中時施加劇毒（每回合 1 傷害並減少 1 層，可疊加）。點燃中毒的單位會毒爆。地形：水面冒出毒氣。', rt: (r) => `施加 ${1 + r} 層劇毒`, mod: (s, r) => { s.poison = Math.max(s.poison || 0, 1 + r); } },
+    bleed: { name: '撕裂', color: '#ff4a5a', req: 'hit', desc: '命中時造成流血：單位每移動一格（包括被推動）受到傷害。與推擊、拉扯是絕配。', rt: (r) => `流血 ${2 + r} 回合`, mod: (s, r) => { s.bleed = Math.max(s.bleed || 0, 2 + r); } },
+    earth: { name: '岩脈', color: '#c8a070', req: 'hit', desc: '命中時在目標「被推的方向」或身後升起石牆——推擊立刻變成撞牆。地形：填平深淵、冷卻熔岩。', rt: (r) => `石牆持續 ${2 + r} 回合`, mod: (s, r) => { s.earth = 1; s.wallT = 2 + r; } },
+    void: { name: '虛空', color: '#b080ff', req: 'hit', desc: '命中單位後，把它周圍的其他單位往它拉近 1 格（會撞在一起）。', rt: (r) => `拉扯範圍 ${r >= 3 ? 3 : 2} 格`, mod: (s, r) => { s.void = 1; s.voidR = r >= 3 ? 3 : 2; } },
+    force: { name: '重擊', color: '#c8a880', req: 'push', desc: '推擊距離增加。', rt: (r) => `推擊距離 +${r >= 4 ? 2 : 1}`, mod: (s, r) => { s.push += r >= 4 ? 2 : 1; } },
+    pull: { name: '牽引', color: '#d0b0ff', req: 'push', desc: '推擊改為「拉向你」。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.pull = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    power: { name: '增幅', color: '#ff5a5a', req: 'dmg', desc: '傷害提高，冷卻 +1。', rt: (r) => `傷害 +${r}`, mod: (s, r) => { s.dmg += r; s.cd += 1; } },
+    execute: { name: '處決', color: '#ff8080', req: 'dmg', desc: '對生命值在一半以下的目標傷害提高。', rt: (r) => `對半血以下目標傷害 +${1 + r}`, mod: (s, r) => { s.execute = 1 + r; } },
+    sacrifice: { name: '獻祭', color: '#e04060', desc: '施放時失去 10% 最大生命。傷害提高（若有傷害），冷卻 -1。', rt: (r) => `傷害 +${1 + r}`, mod: (s, r) => { s.sacrifice = 1; if (s.dmg > 0 || G.CORES[s.core].tags.indexOf('dmg') >= 0) s.dmg += 1 + r; s.cd -= 1; } },
+    haste: { name: '迅捷', color: '#8cf0a0', desc: '冷卻縮短（最少 1）。', rt: (r) => `冷卻 -${r >= 4 ? 2 : 1}`, mod: (s, r) => { s.cd -= r >= 4 ? 2 : 1; } },
+    pierce: { name: '穿透', color: '#e0e0ff', req: 'pierce', desc: '射擊：貫穿所有單位。疾走：穿過路上的敵人並對每一個造成傷害。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.pierce = 1; s.dmg += DMGR(r); } },
+    fork: { name: '分岔', color: '#d0a0ff', req: 'fork', desc: '方向技能額外朝左右 45° 各施放一次；範圍技能的範圍擴大；扭轉改為 180°。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.fork = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    mirror: { name: '鏡射', color: '#c0e0ff', req: 'dir', desc: '方向技能同時朝正後方施放一次。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.mirror = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    echo: { name: '回響', color: '#a0c0ff', desc: '技能連續施放兩次。冷卻增加。', rt: (r) => `冷卻 +${r >= 3 ? 1 : 2}`, mod: (s, r) => { s.echo = 1; s.cd += r >= 3 ? 1 : 2; } },
+    leech: { name: '汲取', color: '#ff7090', req: 'hit', desc: '此技能每擊殺一名敵人，回復生命。', rt: (r) => `每次擊殺回復 ${2 * r} 生命`, mod: (s, r) => { s.leech = 2 * r; } },
+    siphon: { name: '汲能', color: '#80e0ff', req: 'hit', desc: '每命中一名敵人，你其他技能的冷卻 -1。', rt: (r) => `每次施放最多 -${1 + r}`, mod: (s, r) => { s.siphon = 1 + r; } },
+    mark: { name: '獵印', color: '#ff9090', req: 'hit', desc: '命中時標記目標：它下一次受到的傷害加倍。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.mark = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    spread: { name: '擴散', color: '#b0f0a0', req: 'hit', desc: '施加的燃燒、冰凍、劇毒、流血、標記與控制效果，也會擴散到目標相鄰的敵人。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.spread = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    sunder: { name: '破甲', color: '#e0c0a0', req: 'hit', desc: '命中前移除目標的護盾與格擋，並無視騎士的盾牌。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.sunder = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    slick: { name: '油膩', color: '#9a7ac0', desc: '在受影響的格子與你離開的格子留下油漬。', rt: (r) => `傷害 +${DMGR(r)}`, mod: (s, r) => { s.slick = 1; if (s.dmg > 0) s.dmg += DMGR(r); } },
+    burst: { name: '爆裂', color: '#ffb060', req: 'end', desc: '在技能的終點周圍 1 格造成傷害（套用元素效果）。', rt: (r) => `爆裂傷害 ${r}`, mod: (s, r) => { s.burst = r; } },
+    reach: { name: '延伸', color: '#90d0d0', req: 'range', desc: '射程增加。', rt: (r) => `射程 +${1 + r}`, mod: (s, r) => { s.range += 1 + r; } },
+    // ---- new supports
+    root: { name: '纏繞', color: '#90b060', req: 'hit', desc: '命中時使目標定身（無法移動，但仍會攻擊）。', rt: (r) => `定身 ${1 + Math.floor(r / 2)} 回合`, mod: (s, r) => { s.root = Math.max(s.root || 0, 1 + Math.floor(r / 2)); } },
+    daze: { name: '震盪', color: '#f0e0a0', req: 'hit', desc: '命中時震暈目標：它跳過下一次行動並取消已宣告的攻擊。「不屈」與首領免疫。', rt: (r) => (r >= 3 ? '不再增加冷卻' : '冷卻 +1'), mod: (s, r) => { s.daze = 1; if (r < 3) s.cd += 1; } },
+    chainHit: { name: '連鎖', color: '#c0f0ff', req: 'hit', desc: '命中後，技能跳到 2 格內最近的另一名敵人，再次結算（不推擊）。', rt: (r) => `跳躍 ${r} 次`, mod: (s, r) => { s.chainHit = r; } },
+    overload: { name: '過載', color: '#ff6040', req: 'dmg', desc: '傷害大幅提高，冷卻 +2。', rt: (r) => `傷害 +${2 + r}`, mod: (s, r) => { s.dmg += 2 + r; s.cd += 2; } },
+    cull: { name: '斬殺', color: '#c04050', req: 'dmg', desc: '命中後，生命低於門檻的敵人直接死亡（首領除外）。', rt: (r) => `門檻 ${15 + 5 * r}%`, mod: (s, r) => { s.cull = Math.max(s.cull || 0, 15 + 5 * r); } },
+    combust: { name: '焚燒', color: '#ff9a50', req: 'dmg', desc: '對燃燒中的敵人傷害提高。', rt: (r) => `對燃燒目標 +${1 + r}`, mod: (s, r) => { s.combust = 1 + r; } },
+    brittle: { name: '碎裂', color: '#b0e8ff', req: 'dmg', desc: '碎冰時額外傷害提高。', rt: (r) => `碎冰 +${1 + r}`, mod: (s, r) => { s.brittle = 1 + r; } },
+    ruin: { name: '毀滅', color: '#d070a0', req: 'dmg', desc: '目標身上每有一種異常狀態（燃燒、冰凍、劇毒、流血、標記、定身、震暈、曝露），傷害提高。', rt: (r) => `每種 +${r >= 3 ? 2 : 1}`, mod: (s, r) => { s.ruin = r >= 3 ? 2 : 1; } },
+    ward: { name: '守護', color: '#7ab8ff', desc: '施放時獲得格擋。', rt: (r) => `獲得 ${1 + 2 * r} 格擋`, mod: (s, r) => { s.ward = 1 + 2 * r; } },
+    impale: { name: '穿刺', color: '#e0d0b0', req: 'push', desc: '此技能造成的撞擊傷害提高。', rt: (r) => `撞擊 +${1 + r}`, mod: (s, r) => { s.impale = 1 + r; } },
+    knockdown: { name: '擊倒', color: '#a09070', req: 'push', desc: '被此技能推動的敵人定身。', rt: (r) => `定身 ${1 + Math.floor((r - 1) / 2)} 回合`, mod: (s, r) => { s.knock = 1 + Math.floor((r - 1) / 2); } },
+    contagion: { name: '傳染', color: '#80d080', req: 'hit', desc: '被此技能擊殺的敵人，身上的燃燒、劇毒、流血與曝露會傳染給周圍的敵人。', rt: (r) => `傳染範圍 ${r >= 3 ? 2 : 1} 格`, mod: (s, r) => { s.contagion = r >= 3 ? 2 : 1; } },
+    scavenge: { name: '拾荒', color: '#e8c060', req: 'hit', desc: '被此技能擊殺的敵人有機會額外掉落通貨與金幣。', rt: (r) => `掉落機率 ${10 + 8 * r}%`, mod: (s, r) => { s.scavenge = 10 + 8 * r; } },
+    expose: { name: '曝露', color: '#e090ff', req: 'hit', desc: '命中時使目標曝露：受到的所有傷害 +50%。', rt: (r) => `持續 ${1 + Math.floor((r + 1) / 2)} 回合`, mod: (s, r) => { s.expose = 1 + Math.floor((r + 1) / 2); } },
+    grave: { name: '墳爆', color: '#a0a090', req: 'hit', desc: '被此技能擊殺的敵人屍體爆炸，波及周圍 1 格。', rt: (r) => `爆炸傷害 ${r}`, mod: (s, r) => { s.grave = r; } },
   };
   G.REQ_NAMES = { hit: '會影響單位的技能', dmg: '有傷害的技能', push: '有推擊的技能', pierce: '射擊、疾走', fork: '可分岔的技能', range: '有射程的技能', end: '有終點的技能', dir: '方向技能' };
   G.supValid = (sup, core) => { const r = G.SUPPORTS[sup].req; return !r || G.CORES[core].tags.indexOf(r) >= 0; };
 
+  // ================================================================ transfigured variants (異化)
+  const V = (id, name, desc, mod) => ({ id, name, desc, mod });
+  G.VARIANTS = {
+    bolt: [V('hunt', '獵殺', '命中時標記目標。傷害 -1。', (s) => { s.mark = 1; s.dmg -= 1; }), V('ballista', '重弩', '擊退 +2，冷卻 +1。', (s) => { s.push += 2; s.cd += 1; })],
+    shove: [V('bone', '碎骨', '命中時流血 3 回合，傷害 +1。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); s.dmg += 1; }), V('mountain', '推山', '推擊 +2，冷卻 +1。', (s) => { s.push += 2; s.cd += 1; })],
+    dash: [V('bloodrush', '血衝', '撞上的目標流血 3 回合，傷害 +1。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); s.dmg += 1; }), V('frostrush', '冰衝', '內建寒霜（走過的水結冰、撞上的目標冰凍），冷卻 +1。', (s) => { s.frost = 1; s.cd += 1; })],
+    nova: [V('frost', '冰霜新星', '內建寒霜，但不再推擊。', (s) => { s.frost = 1; s.push = 0; }), V('thunder', '雷霆新星', '內建雷霆。', (s) => { s.storm = 1; s.chainN = Math.max(s.chainN || 0, 1); s.chainDmg = Math.max(s.chainDmg || 0, 1); })],
+    blink: [V('ember', '餘燼閃現', '內建烈焰與爆裂（落點周圍爆炸）。', (s) => { s.fire = 1; s.burnT = Math.max(s.burnT || 0, 3); s.burst = Math.max(s.burst || 0, 1); }), V('swift', '迅閃', '冷卻 -2，射程 -1。', (s) => { s.cd -= 2; s.range -= 1; })],
+    hook: [V('butcher', '屠夫鉤', '目標流血 3 回合，傷害 +1。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); s.dmg += 1; }), V('twin', '雙鉤', '內建分岔，冷卻 +1。', (s) => { s.fork = 1; s.cd += 1; })],
+    swap: [V('frost', '冰換', '內建寒霜：換位後冰凍對方。', (s) => { s.frost = 1; }), V('daze', '震換', '換位後震暈對方，冷卻 +1。', (s) => { s.daze = 1; s.cd += 1; })],
+    quake: [V('lava', '熔岩裂地', '內建烈焰，射程 +1。', (s) => { s.fire = 1; s.burnT = Math.max(s.burnT || 0, 3); s.range += 1; }), V('vein', '地脈', '內建岩脈，傷害 -1。', (s) => { s.earth = 1; s.wallT = Math.max(s.wallT || 0, 3); s.dmg -= 1; })],
+    barrier: [V('citadel', '堅城', '石牆持續 +3 回合。', (s) => { s.dur += 3; }), V('wide', '長城', '內建分岔（3 格寬）。', (s) => { s.fork = 1; })],
+    beam: [V('focus', '聚焦', '傷害 +2，射程 -3。', (s) => { s.dmg += 2; s.range -= 3; }), V('prism', '稜光', '內建分岔，冷卻 +1。', (s) => { s.fork = 1; s.cd += 1; })],
+    meteor: [V('comet', '彗星', '傷害 +3，冷卻 +2。', (s) => { s.dmg += 3; s.cd += 2; }), V('rain', '流星雨', '內建分岔（5x5），傷害 -1。', (s) => { s.fork = 1; s.dmg -= 1; })],
+    vortex: [V('blackhole', '黑洞', '內建分岔（範圍 3）。', (s) => { s.fork = 1; }), V('rend', '撕裂漩渦', '被拉動的單位流血 3 回合。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); })],
+    whirl: [V('blood', '血旋', '流血 3 回合，傷害 +1。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); s.dmg += 1; }), V('cyclone', '颶風', '推擊 +1。', (s) => { s.push += 1; })],
+    leap: [V('fall', '隕落', '傷害 +2，冷卻 +1。', (s) => { s.dmg += 2; s.cd += 1; }), V('frost', '冰躍', '內建寒霜。', (s) => { s.frost = 1; })],
+    grenade: [V('toxic', '毒彈', '內建劇毒（3 層）。', (s) => { s.poison = Math.max(s.poison || 0, 3); }), V('stun', '震撼彈', '震暈範圍內的敵人，傷害 -1，冷卻 +1。', (s) => { s.daze = 1; s.dmg -= 1; s.cd += 1; })],
+    throw: [V('far', '遠投', '射程 +2。', (s) => { s.range += 2; }), V('slam', '重摔', '傷害 +2，冷卻 +1。', (s) => { s.dmg += 2; s.cd += 1; })],
+    ricochet: [V('volley', '連珠', '內建分岔。', (s) => { s.fork = 1; }), V('spark', '雷彈', '內建雷霆。', (s) => { s.storm = 1; s.chainN = Math.max(s.chainN || 0, 1); s.chainDmg = Math.max(s.chainDmg || 0, 1); })],
+    breath: [V('dragon', '龍息', '內建烈焰，傷害 +1。', (s) => { s.fire = 1; s.burnT = Math.max(s.burnT || 0, 3); s.dmg += 1; }), V('winter', '寒息', '內建寒霜。', (s) => { s.frost = 1; })],
+    rune: [V('blast', '爆裂陷阱', '內建爆裂。', (s) => { s.burst = Math.max(s.burst || 0, 2); }), V('snare', '纏繞陷阱', '觸發時定身 2 回合。', (s) => { s.root = Math.max(s.root || 0, 2); })],
+    decoy: [V('bomb', '爆炸誘餌', '爆炸傷害 +2。', (s) => { s.dmg += 2; }), V('stout', '堅韌誘餌', '持續 +2 回合，生命 x2。', (s) => { s.decoyT = 2; })],
+    twist: [V('reverse', '逆轉', '內建分岔（180°）。', (s) => { s.fork = 1; }), V('quick', '迅扭', '冷卻 -1。', (s) => { s.cd -= 1; })],
+    charm: [V('dominate', '支配', '蠱惑持續 +1 回合。', (s) => { s.charmPlus = 1; }), V('quick', '迅惑', '冷卻 -2，射程 -1。', (s) => { s.cd -= 2; s.range -= 1; })],
+    detonate: [V('chain', '連鎖引爆', '內建分岔（相鄰的單位也被引爆）。', (s) => { s.fork = 1; }), V('high', '高爆', '傷害 +3，冷卻 +1。', (s) => { s.dmg += 3; s.cd += 1; })],
+    rift: [V('deep', '深淵裂隙', '持續 +2 回合。', (s) => { s.dur += 2; }), V('wide', '寬裂隙', '內建分岔（3 格寬）。', (s) => { s.fork = 1; })],
+    guard: [V('iron', '鐵壁', '額外 +4 格擋。', (s) => { s.guardPlus = 4; }), V('frost', '寒冰護壁', '內建寒霜（作用於周圍）。', (s) => { s.frost = 1; })],
+    raise: [V('pyre', '焚屍', '骷髏的攻擊點燃目標。', (s) => { s.fire = 1; s.burnT = Math.max(s.burnT || 0, 3); }), V('giant', '巨骨', '骷髏生命 x2，上限 -1。', (s) => { s.bigSkel = 1; })],
+    corpseBlast: [V('chain', '連環屍爆', '內建分岔（5x5）。', (s) => { s.fork = 1; }), V('plague', '瘟屍', '內建劇毒（3 層）。', (s) => { s.poison = Math.max(s.poison || 0, 3); })],
+    bloodLance: [V('impale', '穿心', '傷害 +2，冷卻 +1。', (s) => { s.dmg += 2; s.cd += 1; }), V('hemorrhage', '血崩', '目標流血 4 回合。', (s) => { s.bleed = Math.max(s.bleed || 0, 4); })],
+    reap: [V('wide', '大收割', '內建分岔（5 格）。', (s) => { s.fork = 1; }), V('bloody', '血鐮', '流血 3 回合。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); })],
+    arc: [V('surge', '奔雷', '傷害 +1。', (s) => { s.dmg += 1; }), V('far', '遠弧', '射程 +2。', (s) => { s.range += 2; })],
+    glacier: [V('wide', '凍土', '內建分岔（5x5）。', (s) => { s.fork = 1; }), V('deep', '深凍', '範圍內的敵人同時被冰凍。', (s) => { s.frost = 1; })],
+    quagmire: [V('toxic', '毒沼', '範圍內的敵人中毒 3 層。', (s) => { s.poison = Math.max(s.poison || 0, 3); }), V('wide', '大沼', '內建分岔（5x5）。', (s) => { s.fork = 1; })],
+    stasis: [V('group', '群滯', '內建分岔（相鄰敵人也延後）。', (s) => { s.fork = 1; }), V('long', '長滯', '延後 +1 回合，冷卻 +1。', (s) => { s.dur += 1; s.cd += 1; })],
+    gravityWell: [V('strong', '奇點', '持續 +2 回合。', (s) => { s.dur += 2; }), V('wide', '巨井', '內建分岔（範圍 3）。', (s) => { s.fork = 1; })],
+    boomerang: [V('twin', '雙刃', '內建分岔。', (s) => { s.fork = 1; }), V('bloody', '血刃', '流血 3 回合。', (s) => { s.bleed = Math.max(s.bleed || 0, 3); })],
+    tether: [V('triple', '三魂', '內建分岔（連結 2 名）。', (s) => { s.fork = 1; }), V('long', '長鎖', '持續 +2 回合。', (s) => { s.dur += 2; })],
+    curse: [V('wide', '瘟域', '內建分岔（5x5）。', (s) => { s.fork = 1; }), V('long', '長咒', '持續 +2 回合。', (s) => { s.dur += 2; })],
+  };
+  G.variantOf = (tab) => tab && tab.vt && G.VARIANTS[tab.core] ? G.VARIANTS[tab.core].find((v) => v.id === tab.vt) : null;
+  G.coreName = (tab) => { const v = G.variantOf(tab); return G.CORES[tab.core].name + (v ? '·' + v.name : ''); };
+
+  // ================================================================ rune levels
+  G.RUNE_MAX = 20;
+  G.xpNeed = (L) => 8 + 4 * L + Math.floor(L * L / 3);
+  G.coreLevel = (st, tab) => (tab.lvl || 1) + G.mod(st, 'coreLvl') + (G.leg(st, 'heartAbyss') ? 2 : 0);
+  G.supLevel = (st, lvl) => (lvl || 1) + G.mod(st, 'supLvl') + (G.leg(st, 'heartAbyss') ? 2 : 0);
+  G.rankOf = (L) => Math.min(5, 1 + Math.floor((Math.max(1, L) - 1) / 5));
+  G.coreBonusText = function (E, c) {
+    const out = [];
+    if (c.tags.indexOf('dmg') >= 0 && Math.floor((E - 1) / 3)) out.push(`傷害 +${Math.floor((E - 1) / 3)}`);
+    if (E >= 10) out.push('冷卻 -1');
+    if (E >= 15 && c.range) out.push('射程 +1');
+    return out.join('・');
+  };
+
   G.buildSkill = function (st, tab) {
     const c = G.CORES[tab.core];
     const s = { core: tab.core, dmg: c.dmg || 0, range: c.range || 0, push: c.push || 0, cd: c.cd, dur: c.dur || 0, by: 'player' };
+    const E = G.coreLevel(st, tab);
+    s.lvl = E;
+    if (c.tags.indexOf('dmg') >= 0) s.dmg += Math.floor((E - 1) / 3);
+    if (E >= 10) s.cd -= 1;
+    if (E >= 15 && s.range) s.range += 1;
+    const vt = G.variantOf(tab);
+    if (vt) vt.mod(s);
     tab.sockets.forEach((sp, i) => {
       if (!sp || !G.supValid(sp, tab.core)) return;
-      G.SUPPORTS[sp].mod(s);
-      if (i === 0 && G.leg(st, 'twinRune')) G.SUPPORTS[sp].mod(s);
+      const r = G.rankOf(G.supLevel(st, tab.slv && tab.slv[i]));
+      G.SUPPORTS[sp].mod(s, r);
+      if (i === 0 && G.leg(st, 'twinRune')) G.SUPPORTS[sp].mod(s, r);
     });
-    if (c.range) s.range += G.mod(st, 'range');
+    if (c.range) s.range = Math.max(1, s.range + G.mod(st, 'range'));
     if (s.push > 0 && c.tags.indexOf('push') >= 0) s.push += G.mod(st, 'push');
-    if (s.dmg > 0) s.dmg += G.mod(st, 'skillDmg');
-    if (s.dur) s.dur += G.mod(st, 'wallDur');
+    if (s.dmg > 0 || c.tags.indexOf('dmg') >= 0) {
+      let b = G.mod(st, 'skillDmg');
+      const EL = [['fire', 'fireDmg'], ['frost', 'frostDmg'], ['storm', 'stormDmg'], ['poison', 'poisonDmg'], ['bleed', 'bleedDmg'], ['void', 'voidDmg'], ['earth', 'earthDmg']];
+      for (const [f, k] of EL) if (s[f]) b += G.mod(st, k);
+      if (G.leg(st, 'gravedigger')) { const P = G.P(st); b += Math.min(4, st.corpses.filter((k) => G.cheb(k.x, k.y, P.x, P.y) <= 3).length); }
+      s.dmg = Math.max(0, s.dmg + b);
+    }
+    if (s.dur) s.dur += G.mod(st, 'wallDur') * (s.core === 'barrier' || s.core === 'rift' ? 1 : 0);
     const P = G.P(st);
-    let cdr = G.mod(st, 'cdr');
+    let cdr = G.mod(st, 'cdr') - G.mod(st, 'cdPlus');
     if (G.mod(st, 'lowHpCdr') && P.hp * 2 < P.mhp) cdr += G.mod(st, 'lowHpCdr');
+    if (G.leg(st, 'bloodOath')) cdr += 2;
+    if (G.leg(st, 'stormGrip') && s.storm) cdr += 1;
     s.cd = Math.max(1, s.cd - cdr);
     return s;
   };
@@ -113,14 +233,20 @@
     if (s.bleed) return '#ff5060';
     if (s.void) return '#b888ff';
     if (s.earth) return '#d0a878';
+    if (s.core === 'bloodLance' || s.core === 'reap' || s.core === 'curse') return '#ff4a6a';
+    if (s.core === 'raise' || s.core === 'corpseBlast') return '#a0f0c0';
+    if (s.core === 'arc') return '#c0e8ff';
+    if (s.core === 'glacier') return '#a0e8ff';
+    if (s.core === 'tether' || s.core === 'gravityWell' || s.core === 'stasis') return '#c0a0ff';
     return '#e8e0ff';
   };
+  G.elOf = (s) => s.fire ? 'fire' : s.frost ? 'frost' : s.storm ? 'storm' : s.poison ? 'poison' : s.bleed ? 'bleed' : s.void ? 'void' : s.earth ? 'earth' : '';
 
   // ================================================================ hit pipeline
   G.hitTile = function (st, s, x, y, o) {
     o = o || {};
     G.emit('hit', { x, y });
-    G.emit('ehit', { x, y, c: G.skillColor(s), el: s.fire ? 'fire' : s.frost ? 'frost' : s.storm ? 'storm' : s.poison ? 'poison' : s.bleed ? 'bleed' : s.void ? 'void' : s.earth ? 'earth' : '' });
+    G.emit('ehit', { x, y, c: G.skillColor(s), el: G.elOf(s) });
     if (s.slick) G.oilTile(st, x, y);
     if (s.fire) G.ignite(st, x, y, 'player');
     if (s.frost) G.freezeTile(st, x, y);
@@ -130,6 +256,7 @@
     const e = G.entAt(st, x, y);
     if (!e) return null;
     if (e.kind === 'player' && !o.hitPlayer) return null;
+    if (e.kind === 'ally' && o.noAlly) return null;
     G.hitEntity(st, s, e, o);
     return e;
   };
@@ -137,12 +264,29 @@
   function applyStatuses(st, s, e) {
     if (e.dead || e.kind === 'obj') return;
     const isP = e.kind === 'player';
-    if (s.fire) G.applyBurn(st, e, 'player');
-    if (s.frost && !isP) G.applyFreeze(st, e);
-    if (s.poison) G.applyPoison(st, e, 2, 'player');
-    if (s.bleed) G.applyBleed(st, e, 3, 'player');
-    if (s.mark && !isP) { e.mark = 1; G.emit('text', { x: e.x, y: e.y, t: '標記', c: '#ff9090' }); }
+    if (s.fire) G.applyBurn(st, e, 'player', s.burnT || 3);
+    if (s.frost && !isP) G.applyFreeze(st, e, s.frzPlus || 0);
+    if (s.poison) G.applyPoison(st, e, typeof s.poison === 'number' ? s.poison : 2, 'player');
+    if (s.bleed) G.applyBleed(st, e, typeof s.bleed === 'number' ? s.bleed : 3, 'player');
+    if (isP) return;
+    if (s.mark) { e.mark = 1; G.emit('text', { x: e.x, y: e.y, t: '標記', c: '#ff9090' }); }
+    if (s.root && e.kind === 'enemy' && !G.unstoppable(e)) { e.root = Math.max(e.root || 0, s.root); G.emit('text', { x: e.x, y: e.y, t: '纏繞', c: '#b0d080' }); }
+    if (s.daze) G.applyDaze(st, e);
+    if (s.expose && e.kind === 'enemy') { e.expose = Math.max(e.expose || 0, s.expose); G.emit('text', { x: e.x, y: e.y, t: '曝露', c: '#e090ff' }); }
   }
+  G.statusCount = (e) => (e.burn ? 1 : 0) + (e.frz ? 1 : 0) + (e.poison ? 1 : 0) + (e.bleed ? 1 : 0) + (e.mark ? 1 : 0) + (e.root ? 1 : 0) + (e.daze ? 1 : 0) + (e.expose ? 1 : 0);
+  // flat bonuses that apply to every player hit (skills and melee)
+  G.playerBonus = function (st, e) {
+    const P = G.P(st);
+    let b = G.mod(st, 'allDmg');
+    if (e.kind === 'enemy') {
+      if (e.elite.length || G.edef(e).boss) b += G.mod(st, 'eliteDmg');
+      if (e.hp >= e.mhp) b += G.mod(st, 'dmgVsFull');
+    }
+    if (P.hp * 2 < P.mhp) b += G.mod(st, 'lowHpDmg');
+    if (G.leg(st, 'midas')) b += Math.min(5, Math.floor(st.gold / 150));
+    return b;
+  };
   G.hitEntity = function (st, s, e, o) {
     o = o || {};
     if (e.dead) return;
@@ -152,28 +296,38 @@
     let dmg = o.dmg != null ? o.dmg : s.dmg;
     if (s.sunder && e.block > 0) { e.block = 0; G.emit('text', { x: e.x, y: e.y, t: '破甲', c: '#e0c0a0' }); }
     if (e.kind === 'obj' && G.edef(e).tesla) { G.teslaDischarge(st, e); return; }
+    if (s._hit) s._hit.add(e.id);
     if (dmg > 0 && e.kind === 'enemy') {
       if (e.frz > 0 && !s.frost) {
-        dmg += 2 + G.mod(st, 'shatter') + (G.edef(e).brittle ? 3 : 0); e.frz = 0;
+        dmg += 2 + G.mod(st, 'shatter') + (s.brittle || 0) + (G.edef(e).brittle ? 3 : 0); e.frz = 0;
         G.combo(st, 'shatter', e.x, e.y); G.emit('shatter', { x: e.x, y: e.y });
+        if (G.leg(st, 'frostbite')) for (const [dx, dy] of D) { const a = G.entAt(st, e.x + dx, e.y + dy); if (a && a.kind === 'enemy') G.applyFreeze(st, a, 0); }
       }
-      if (e.burn > 0) dmg += G.mod(st, 'dmgVsBurning');
+      if (e.burn > 0) dmg += G.mod(st, 'dmgVsBurning') + (s.combust || 0);
+      if (s.ruin) dmg += G.statusCount(e) * s.ruin;
       if (!e.awake && G.mod(st, 'sleeperDmg')) dmg *= 2;
-      if (s.execute && e.hp * 2 <= e.mhp) dmg += 2;
+      if (s.execute && e.hp * 2 <= e.mhp) dmg += s.execute;
+      dmg += G.playerBonus(st, e);
+      if (G.leg(st, 'deathMask') && P.hp * 10 < P.mhp * 3) dmg *= 2;
     }
-    if (dmg > 0) G.damage(st, e, dmg, { by: 'player', kind: s.melee ? 'melee' : 'skill', ox, oy, sunder: s.sunder });
+    if (dmg > 0) G.damage(st, e, dmg, { by: 'player', kind: s.melee ? 'melee' : 'skill', ox, oy, sunder: s.sunder || s.flail });
     if (s.melee && e.kind === 'enemy' && G.hasEl(e, 'thorns')) G.damage(st, P, 2, { by: 'enemy', eid: e.id, kind: 'thorns' });
-    if (e.dead) { if (s.leech && e.kind === 'enemy') G.heal(st, P, 2); return; }
+    if (!e.dead && s.cull && e.kind === 'enemy' && !G.edef(e).boss && e.hp * 100 <= e.mhp * s.cull) {
+      G.emit('text', { x: e.x, y: e.y, t: '收割', c: '#ff4060' });
+      G.emit('slash', { x: e.x, y: e.y, c: '#ff3050' });
+      G.kill(st, e, { by: 'player', kind: 'skill' });
+    }
+    if (e.dead) { onSkillKill(st, s, e); return; }
     applyStatuses(st, s, e);
-    if (s.spread && (s.fire || s.frost || s.poison || s.bleed || s.mark)) {
+    if (s.spread && (s.fire || s.frost || s.poison || s.bleed || s.mark || s.root || s.daze || s.expose)) {
       for (const [dx, dy] of D) {
         const a = G.entAt(st, e.x + dx, e.y + dy);
         if (a && a.kind === 'enemy') { G.emit('zap', { x1: e.x, y1: e.y, x2: a.x, y2: a.y, c: '#b0f0a0' }); applyStatuses(st, s, a); }
       }
     }
-    if (s.storm && !isP && e.kind === 'enemy' && !e.dead) G.stormFrom(st, e.x, e.y, 1 + G.mod(st, 'chain'), [e.id]);
-    if (e.dead) { if (s.leech) G.heal(st, P, 2); return; }
-    if (s.siphon && e.kind === 'enemy' && (s._siph || 0) < 2) {
+    if (s.storm && !isP && e.kind === 'enemy' && !e.dead) G.stormFrom(st, e.x, e.y, (s.chainN || 1) + G.mod(st, 'chain'), [e.id], s.chainDmg || 1);
+    if (e.dead) { onSkillKill(st, s, e); return; }
+    if (s.siphon && e.kind === 'enemy' && (s._siph || 0) < s.siphon) {
       s._siph = (s._siph || 0) + 1;
       G.reduceCds(st, 1, st.inv.skills[s.slot]);
     }
@@ -188,17 +342,62 @@
       const ed = (p > 0 && dir != null && dir >= 0) ? dir : G.dirOf(e.x - ox, e.y - oy);
       if (ed >= 0) {
         const wx = e.x + D[ed][0], wy = e.y + D[ed][1];
-        if (G.floorLike(G.tile(st, wx, wy)) && !G.entAt(st, wx, wy)) { G.setT(st, wx, wy, T.STONE, 3 + G.mod(st, 'wallDur')); G.emit('stone', { x: wx, y: wy }); }
+        if (G.floorLike(G.tile(st, wx, wy)) && !G.entAt(st, wx, wy)) { G.setT(st, wx, wy, T.STONE, (s.wallT || 3) + G.mod(st, 'wallDur')); G.emit('stone', { x: wx, y: wy }); }
       }
     }
-    if (p > 0 && dir != null && dir >= 0) G.push(st, e, dir, p, { by: 'player' });
-    if (s.void && !e.dead && !isP) G.implode(st, e.x, e.y, e.id);
+    if (p > 0 && dir != null && dir >= 0) {
+      G.push(st, e, dir, p, { by: 'player', impale: s.impale || 0 });
+      if (s.knock && !e.dead && e.kind === 'enemy' && !G.unstoppable(e)) { e.root = Math.max(e.root || 0, s.knock); G.emit('text', { x: e.x, y: e.y, t: '擊倒', c: '#c0b090' }); }
+    }
+    if (s.void && !e.dead && !isP) G.implode(st, e.x, e.y, e.id, s.voidR || 2);
+    if (e.dead) { onSkillKill(st, s, e); return; }
+    // chain to another nearby enemy
+    if (s.chainHit && !o.chained && e.kind === 'enemy') {
+      s._hit = s._hit || new Set([e.id]);
+      let cur = e, left = s.chainHit;
+      while (left-- > 0 && cur) {
+        let nx = null, bd = 99;
+        for (const a of st.ents) {
+          if (a.dead || a.kind !== 'enemy' || s._hit.has(a.id)) continue;
+          const dd = G.cheb(cur.x, cur.y, a.x, a.y);
+          if (dd <= 2 && (dd < bd || (dd === bd && a.id < nx.id)) && G.los(st, cur.x, cur.y, a.x, a.y)) { bd = dd; nx = a; }
+        }
+        if (!nx) break;
+        G.emit('zap', { x1: cur.x, y1: cur.y, x2: nx.x, y2: nx.y, c: '#c0f0ff' });
+        G.emit('hit', { x: nx.x, y: nx.y });
+        s._hit.add(nx.id);
+        G.hitEntity(st, s, nx, { dmg: o.dmg != null ? o.dmg : s.dmg, push: 0, chained: true, ox: cur.x, oy: cur.y });
+        cur = nx;
+      }
+    }
   };
+  function onSkillKill(st, s, e) {
+    if (e.kind !== 'enemy') return;
+    const P = G.P(st);
+    if (s.leech) G.heal(st, P, s.leech);
+    if (s.contagion) {
+      for (const a of st.ents) {
+        if (a.dead || a.kind !== 'enemy' || G.cheb(a.x, a.y, e.x, e.y) > s.contagion) continue;
+        let any = false;
+        if (e.burn) { G.applyBurn(st, a, 'player', e.burn + 1); any = true; }
+        if (e.poison) { G.applyPoison(st, a, e.poison, 'player', true); any = true; }
+        if (e.bleed) { G.applyBleed(st, a, e.bleed, 'player'); any = true; }
+        if (e.expose) { a.expose = Math.max(a.expose || 0, e.expose); any = true; }
+        if (any) G.emit('zap', { x1: e.x, y1: e.y, x2: a.x, y2: a.y, c: '#80d080' });
+      }
+    }
+    if (s.scavenge && !G.PREVIEW && G.chance(st, s.scavenge / 100)) {
+      G.dropItem(st, e.x, e.y, G.mkMat(st, G.rollMat(st, 1), 1));
+      st.gold += 2 + st.depth; G.emit('gold', { x: e.x, y: e.y, n: 2 + st.depth });
+    }
+    if (s.grave && !e.graved) { e.graved = true; G.explode(st, e.x, e.y, 1, s.grave, { by: 'player', kind: 'explosion' }, { c: '#c0c0a0' }); }
+  }
 
   G.burstAt = function (st, s, x, y) {
-    const bs = Object.assign({}, s, { burst: 0, slick: 0, push: 0, dmg: 1, void: 0, earth: 0 });
+    const bd = typeof s.burst === 'number' ? s.burst : 1;
+    const bs = Object.assign({}, s, { burst: 0, slick: 0, push: 0, dmg: bd, void: 0, earth: 0, chainHit: 0 });
     G.emit('boom', { x, y, r: 1, small: true, c: G.skillColor(s) });
-    for (const [dx, dy] of D) G.hitTile(st, bs, x + dx, y + dy, { dmg: 1, push: 0, ox: x, oy: y });
+    for (const [dx, dy] of D) G.hitTile(st, bs, x + dx, y + dy, { dmg: bd, push: 0, ox: x, oy: y });
   };
 
   function fan(d, s) {
@@ -315,8 +514,9 @@
   C.whirl.run = function (st, s) { const P = G.P(st); G.emit('swing', { x: P.x, y: P.y, dir: 0, w: 'whirl' }); ringHit(st, s, P.x, P.y, s.fork ? 2 : 1); };
   C.guard.run = function (st, s) {
     const P = G.P(st);
-    P.block += 4;
-    G.emit('text', { x: P.x, y: P.y, t: '+4 格擋', c: '#7ab8ff' });
+    const b = 3 + (s.lvl || 1) + (s.guardPlus || 0);
+    P.block += b;
+    G.emit('text', { x: P.x, y: P.y, t: '+' + b + ' 格擋', c: '#7ab8ff' });
     if (s.fire || s.frost || s.poison || s.bleed || s.mark || s.storm || s.void || s.earth || s.slick) ringHit(st, s, P.x, P.y, s.fork ? 2 : 1, 0);
   };
   C.blink.run = function (st, s, tg) {
@@ -536,7 +736,8 @@
   };
   C.decoy.run = function (st, s, tg) {
     if (G.entAt(st, tg.x, tg.y)) return;
-    G.mkAlly(st, 'decoy', tg.x, tg.y, { timer: 4, sk: Object.assign({}, s, { echo: 0 }) });
+    const dc = G.mkAlly(st, 'decoy', tg.x, tg.y, { timer: 4 + (s.decoyT || 0), sk: Object.assign({}, s, { echo: 0 }) });
+    if (s.decoyT) { dc.hp *= 2; dc.mhp *= 2; }
     G.emit('summon', { x: tg.x, y: tg.y, c: '#a0d0ff' });
   };
   C.twist.run = function (st, s, tg) {
@@ -548,7 +749,7 @@
   C.charm.run = function (st, s, tg) {
     const e = G.entAt(st, tg.x, tg.y);
     if (!e || e.kind !== 'enemy') return;
-    G.applyCharm(st, e, 2 + (G.leg(st, 'puppeteer') ? 1 : 0));
+    G.applyCharm(st, e, 2 + (G.leg(st, 'puppeteer') ? 1 : 0) + (s.charmPlus || 0));
     G.hitEntity(st, s, e, { dmg: 0, push: 0 });
   };
   C.detonate.run = function (st, s, tg) {
@@ -563,6 +764,168 @@
       G.emit('boom', { x: t.x, y: t.y, r: 0, c: '#e080ff' });
       if (v >= 4) G.combo(st, 'detonate', t.x, t.y);
       G.hitEntity(st, Object.assign({}, s, { frost: 0 }), t, { dmg: v, push: 0, ox: t.x, oy: t.y });
+    }
+  };
+
+  // ---------------------------------------------------------------- new cores
+  G.skelMax = (st, s) => 2 + (s && s.fork ? 1 : 0) + (G.leg(st, 'lichCrown') ? 2 : 0) + (G.leg(st, 'corpseLord') ? 2 : 0) - (s && s.bigSkel ? 1 : 0);
+  G.skelHp = (s) => Math.max(2, 3 + s.dmg * 2) * (s.bigSkel ? 2 : 1);
+  C.raise.run = function (st, s, tg) {
+    const ci = st.corpses.findIndex((k) => k.x === tg.x && k.y === tg.y);
+    if (ci < 0 || G.entAt(st, tg.x, tg.y)) return;
+    st.corpses.splice(ci, 1);
+    let hp = G.skelHp(s) + G.mod(st, 'allyHp');
+    if (G.leg(st, 'corpseLord')) hp *= 2;
+    const sk = G.mkAlly(st, 'skeleton', tg.x, tg.y, { sk: Object.assign({}, s, { echo: 0, burst: 0, chainHit: 0 }), adm: s.dmg + G.mod(st, 'allyDmg') });
+    sk.hp = sk.mhp = hp;
+    G.emit('summon', { x: tg.x, y: tg.y, c: '#a0f0c0' });
+    G.emit('raise', { x: tg.x, y: tg.y });
+    const mine = st.ents.filter((e) => e.kind === 'ally' && e.type === 'skeleton' && !e.dead);
+    const max = Math.max(1, G.skelMax(st, s));
+    while (mine.length > max) { const old = mine.shift(); G.emit('text', { x: old.x, y: old.y, t: '崩解', c: '#a0a0a0' }); old.dead = true; G.emit('die', { x: old.x, y: old.y, color: '#c8f0d0', id: old.id, ekind: 'ally', etype: 'skeleton' }); }
+  };
+  C.corpseBlast.run = function (st, s, tg) {
+    const ci = st.corpses.findIndex((k) => k.x === tg.x && k.y === tg.y);
+    if (ci < 0) return;
+    const k = st.corpses.splice(ci, 1)[0];
+    const r = s.fork ? 2 : 1;
+    const dmg = s.dmg + Math.floor((k.mhp || 4) / 2);
+    G.emit('boom', { x: tg.x, y: tg.y, r, c: '#c0e0a0' });
+    G.emit('shake', { n: 7 });
+    for (const [dx, dy] of areaTiles(tg.x, tg.y, r, true)) G.hitTile(st, s, tg.x + dx, tg.y + dy, { dmg, pushDir: (dx || dy) ? G.dirOf(dx, dy) : -1, ox: tg.x, oy: tg.y });
+    if (s.burst) G.burstAt(st, s, tg.x, tg.y);
+  };
+  C.bloodLance.run = function (st, s, tg) {
+    const P = G.P(st);
+    G.damage(st, P, Math.max(1, Math.round(P.mhp * 0.15)), { by: 'env', kind: 'sacrifice', noScale: true });
+    if (P.dead) return;
+    lineSkill(st, s, tg, s.range);
+  };
+  C.reap.run = function (st, s, tg) {
+    const P = G.P(st);
+    s.cull = Math.max(s.cull || 0, 20);
+    G.emit('swing', { x: P.x, y: P.y, dir: tg.dir, w: 'scythe' });
+    const ks = s.fork ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
+    for (const d of fan(tg.dir, Object.assign({}, s, { fork: 0 }))) for (const k of ks) { const dd = G.rot(d, k); G.hitTile(st, s, P.x + D[dd][0], P.y + D[dd][1], { pushDir: dd }); }
+  };
+  C.arc.run = function (st, s, tg) {
+    const first = G.entAt(st, tg.x, tg.y);
+    if (!first) return;
+    const P = G.P(st);
+    const max = s.fork ? 9 : 6;
+    const seen = new Set([first.id]), order = [first];
+    for (let i = 0; i < order.length && order.length < max; i++) {
+      const c = order[i];
+      for (const [dx, dy] of D) {
+        const a = G.entAt(st, c.x + dx, c.y + dy);
+        if (a && !seen.has(a.id) && a.kind === 'enemy' && order.length < max) { seen.add(a.id); order.push(a); }
+      }
+    }
+    G.emit('zap', { x1: P.x, y1: P.y, x2: first.x, y2: first.y, c: '#c0e8ff' });
+    for (let i = 0; i < order.length; i++) {
+      const a = order[i];
+      if (i > 0) { const pr = order[i - 1]; G.emit('zap', { x1: pr.x, y1: pr.y, x2: a.x, y2: a.y, c: '#c0e8ff' }); }
+      if (a.dead) continue;
+      G.emit('hit', { x: a.x, y: a.y });
+      G.hitEntity(st, s, a, { push: 0, ox: a.x, oy: a.y });
+    }
+  };
+  C.glacier.run = function (st, s, tg) {
+    const r = s.fork ? 2 : 1;
+    G.emit('boom', { x: tg.x, y: tg.y, r, c: '#a0e8ff' });
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = tg.x + dx, y = tg.y + dy, t = G.tile(st, x, y);
+      if (t === T.FLOOR || t === T.WATER || t === T.GRASS || t === T.MUD || t === T.OIL || t === T.METAL || t === T.FIRE) { G.setT(st, x, y, T.ICE); G.emit('frost', { x, y, tile: 1 }); }
+      else if (t === T.LAVA) { G.setT(st, x, y, T.FLOOR); G.combo(st, 'obsidian', x, y); G.emit('steam', { x, y }); }
+    }
+    for (const [dx, dy] of areaTiles(tg.x, tg.y, r, true)) {
+      const e = G.entAt(st, tg.x + dx, tg.y + dy);
+      if (!e || e.kind === 'player') continue;
+      G.emit('hit', { x: e.x, y: e.y });
+      G.hitEntity(st, s, e, { dmg: s.dmg, pushDir: (dx || dy) ? G.dirOf(dx, dy) : -1, push: (dx || dy) ? s.push : 0, ox: tg.x, oy: tg.y });
+    }
+  };
+  C.quagmire.run = function (st, s, tg) {
+    const r = s.fork ? 2 : 1;
+    G.emit('boom', { x: tg.x, y: tg.y, r, c: '#8a7050' });
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = tg.x + dx, y = tg.y + dy, t = G.tile(st, x, y);
+      if (t === T.FLOOR || t === T.GRASS || t === T.WATER || t === T.ICE || t === T.OIL) G.setT(st, x, y, T.MUD);
+      const e = G.entAt(st, x, y);
+      if (e && e.kind === 'enemy') {
+        if (!G.unstoppable(e)) { e.root = Math.max(e.root || 0, s.dur); G.emit('text', { x, y, t: '陷入', c: '#b09060' }); }
+        G.hitEntity(st, s, e, { dmg: s.dmg, push: 0, ox: tg.x, oy: tg.y });
+      }
+    }
+  };
+  C.stasis.run = function (st, s, tg) {
+    const first = G.entAt(st, tg.x, tg.y);
+    if (!first || first.kind !== 'enemy') return;
+    const list = [first];
+    if (s.fork) for (const [dx, dy] of D) { const a = G.entAt(st, tg.x + dx, tg.y + dy); if (a && a.kind === 'enemy') list.push(a); }
+    for (const e of list) {
+      if (e.intent && e.intent.k !== 'pull') { e.intent.delay = (e.intent.delay || 0) + s.dur; G.emit('text', { x: e.x, y: e.y, t: '延遲', c: '#c0a0ff' }); }
+      else if (!G.unstoppable(e)) { e.root = Math.max(e.root || 0, 2); G.emit('text', { x: e.x, y: e.y, t: '停滯', c: '#c0a0ff' }); }
+      G.emit('twist', { x: e.x, y: e.y });
+      G.hitEntity(st, s, e, { dmg: s.dmg, push: 0 });
+    }
+  };
+  C.gravityWell.run = function (st, s, tg) {
+    const r = s.fork ? 3 : 2;
+    st.pending.push({ k: 'well', x: tg.x, y: tg.y, r, left: s.dur, s: Object.assign({}, s, { echo: 0 }), at: st.turn + 1 });
+    G.emit('boom', { x: tg.x, y: tg.y, r, ring: true, implode: true, c: '#b090ff' });
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) G.emit('zone', { x: tg.x + dx, y: tg.y + dy });
+  };
+  G.wellPull = function (st, p) {
+    const list = st.ents.filter((e) => !e.dead && e.kind !== 'player' && G.cheb(e.x, e.y, p.x, p.y) <= p.r && !(e.x === p.x && e.y === p.y));
+    list.sort((a, b) => G.cheb(a.x, a.y, p.x, p.y) - G.cheb(b.x, b.y, p.x, p.y) || a.id - b.id);
+    G.emit('boom', { x: p.x, y: p.y, r: p.r, ring: true, implode: true, c: '#9070e0' });
+    for (const e of list) {
+      if (e.dead || G.immovable(st, e)) continue;
+      G.push(st, e, G.dirOf(p.x - e.x, p.y - e.y), 1, { by: 'player' });
+      if (!e.dead && e.kind !== 'obj') G.hitEntity(st, p.s, e, { dmg: p.s.dmg, push: 0, ox: p.x, oy: p.y });
+    }
+  };
+  C.boomerang.run = function (st, s, tg) {
+    const P = G.P(st);
+    for (const d of fan(tg.dir, s)) {
+      const path = []; let cx = P.x, cy = P.y;
+      for (let i = 0; i < s.range; i++) {
+        const nx = cx + D[d][0], ny = cy + D[d][1];
+        if (G.blocksAt(st, nx, ny)) { G.breakTile(st, nx, ny); break; }
+        cx = nx; cy = ny; path.push([cx, cy]);
+      }
+      const col = G.skillColor(s);
+      G.emit('proj', { x0: P.x, y0: P.y, x1: cx, y1: cy, c: col });
+      for (const [x, y] of path) { G.emit('path', { x, y }); const e = G.entAt(st, x, y); if (e && e.kind !== 'player') G.hitTile(st, s, x, y, { push: 0, ox: x - D[d][0], oy: y - D[d][1] }); }
+      if (path.length) G.emit('proj', { x0: cx, y0: cy, x1: P.x, y1: P.y, c: col });
+      for (let i = path.length - 1; i >= 0; i--) { const [x, y] = path[i]; const e = G.entAt(st, x, y); if (e && e.kind !== 'player' && !e.dead) G.hitTile(st, s, x, y, { push: 0, ox: x + D[d][0], oy: y + D[d][1] }); }
+    }
+  };
+  C.tether.run = function (st, s, tg) {
+    const first = G.entAt(st, tg.x, tg.y);
+    if (!first || first.kind !== 'enemy') return;
+    const n = (s.fork ? 2 : 1) + (G.leg(st, 'fateChain') ? 1 : 0);
+    const dur = s.dur + (G.leg(st, 'fateChain') ? 2 : 0);
+    const others = st.ents.filter((a) => !a.dead && a.kind === 'enemy' && a !== first && G.cheb(a.x, a.y, first.x, first.y) <= 3)
+      .sort((a, b) => G.cheb(a.x, a.y, first.x, first.y) - G.cheb(b.x, b.y, first.x, first.y) || a.id - b.id).slice(0, n);
+    const group = [first].concat(others);
+    for (const a of group) {
+      a.link = group.filter((b) => b !== a).map((b) => b.id); a.linkT = dur;
+      if (a !== first) G.emit('zap', { x1: first.x, y1: first.y, x2: a.x, y2: a.y, c: '#c0a0ff' });
+    }
+    G.emit('text', { x: first.x, y: first.y, t: others.length ? '鎖魂' : '無人可鎖', c: '#c0a0ff' });
+    G.hitEntity(st, s, first, { dmg: s.dmg, push: 0 });
+  };
+  C.curse.run = function (st, s, tg) {
+    const r = s.fork ? 2 : 1;
+    G.emit('boom', { x: tg.x, y: tg.y, r, c: '#a040c0' });
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const e = G.entAt(st, tg.x + dx, tg.y + dy);
+      if (!e || e.kind !== 'enemy') continue;
+      e.expose = Math.max(e.expose || 0, s.dur);
+      G.emit('text', { x: e.x, y: e.y, t: '凋零', c: '#d070ff' });
+      G.hitEntity(st, s, e, { dmg: s.dmg, push: 0, ox: tg.x, oy: tg.y });
     }
   };
 
@@ -587,11 +950,21 @@
       G.emit('boom', { x: p.x, y: p.y, r: p.r, meteor: true });
       G.emit('shake', { n: 10 });
       for (const [dx, dy] of areaTiles(p.x, p.y, p.r, true)) G.hitTile(st, p.s, p.x + dx, p.y + dy, { pushDir: (dx || dy) ? G.dirOf(dx, dy) : -1, hitPlayer: true, ox: p.x, oy: p.y });
+    } else if (p.k === 'well') {
+      G.wellPull(st, p);
+      if (--p.left > 0) { p.at = st.turn + 1; st.pending.push(p); }
+    } else if (p.k === 'strike') {
+      G.emit('boom', { x: p.x, y: p.y, r: 0, c: p.c || '#ff4040' });
+      for (const [x, y] of p.tiles) {
+        G.emit('slash', { x, y, c: p.c || '#ff4040' });
+        const o = G.entAt(st, x, y);
+        if (o && o.id !== p.eid) G.damage(st, o, p.dmg, { by: 'enemy', eid: p.eid, kind: 'attack', el: p.el });
+      }
     } else if (p.k === 'rock') {
       G.emit('boom', { x: p.x, y: p.y, r: 0, c: '#a09080' });
       G.breakTile(st, p.x, p.y);
       const o = G.entAt(st, p.x, p.y);
-      if (o) G.damage(st, o, 3, { by: 'env', kind: 'trap' });
+      if (o) G.damage(st, o, p.dmg || 3, { by: 'env', kind: 'trap' });
     }
   };
 
@@ -623,6 +996,10 @@
       case 'twist': return !!e && e.kind === 'enemy' && !!e.intent && e.intent.k !== 'pull';
       case 'charm': return !!e && e.kind === 'enemy' && !G.edef(e).boss;
       case 'detonate': return !!e && e !== P && e.kind !== 'obj';
+      case 'raise': return dd > 0 && !e && st.corpses.some((k) => k.x === x && k.y === y);
+      case 'corpseBlast': return st.corpses.some((k) => k.x === x && k.y === y) && dd > 0;
+      case 'arc': case 'stasis': case 'tether': return !!e && e.kind === 'enemy';
+      case 'glacier': case 'quagmire': case 'curse': case 'gravityWell': return dd > 0 && !G.blocksT(t);
       default: return !G.blocksT(t);
     }
   };
@@ -650,16 +1027,20 @@
     if (!G.validTarget(st, s, tg)) return false;
     const c = G.CORES[s.core];
     const P = G.P(st);
-    G.log(st, `施放【${c.name}】`, 'skill');
-    if (s.sacrifice) { G.damage(st, P, 2, { by: 'env', kind: 'sacrifice' }); if (P.dead) return true; }
-    const el = s.fire ? 'fire' : s.frost ? 'frost' : s.storm ? 'storm' : s.poison ? 'poison' : s.bleed ? 'bleed' : s.void ? 'void' : s.earth ? 'earth' : null;
+    G.log(st, `施放【${G.coreName(tab)}】`, 'skill');
+    if (s.sacrifice) { G.damage(st, P, Math.max(2, Math.round(P.mhp * 0.1)), { by: 'env', kind: 'sacrifice', noScale: true }); if (P.dead) return true; }
+    if (G.leg(st, 'bloodOath')) { G.damage(st, P, Math.max(1, Math.round(P.mhp * 0.1)), { by: 'env', kind: 'sacrifice', noScale: true }); if (P.dead) return true; }
+    const el = G.elOf(s) || null;
     G.emit('skill', { core: s.core, el, c: G.skillColor(s), x: P.x, y: P.y });
-    c.run(st, s, tg);
-    if (s.echo && !P.dead) c.run(st, s, tg);
+    const blk = (s.ward || 0) + G.mod(st, 'castBlock');
+    if (blk) { P.block += blk; G.emit('text', { x: P.x, y: P.y, t: '+' + blk + ' 格擋', c: '#7ab8ff' }); }
+    const run = () => { s._hit = new Set(); c.run(st, s, tg); };
+    run();
+    if (s.echo && !P.dead) run();
     st.castCount = (st.castCount || 0) + 1;
     if (G.leg(st, 'echoCrown') && st.castCount % 3 === 0 && !P.dead) {
       G.emit('text', { x: P.x, y: P.y, t: '回音！', c: '#ff8c2e' });
-      c.run(st, s, tg);
+      run();
     }
     if (G.leg(st, 'chrono') && !st.floorFlags.chrono) { st.floorFlags.chrono = 1; tab.cdLeft = 0; G.emit('text', { x: P.x, y: P.y, t: '時之裂隙', c: '#ff8c2e' }); }
     else tab.cdLeft = s.cd;

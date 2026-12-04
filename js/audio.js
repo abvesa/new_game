@@ -181,6 +181,12 @@
     charge: () => { noise({ type: 'lowpass', f: 400, v: 0.25, d: 0.4 }); for (let i = 0; i < 4; i++) tone({ f: 70, f2: 40, v: 0.15, d: 0.08, at: i * 0.08 }); },
     rune: () => { [880, 1175].forEach((f, i) => bell({ f, v: 0.05, d: 0.6, at: i * 0.05 })); },
     twist: () => tone({ f: 300, f2: 700, type: 'triangle', v: 0.08, d: 0.25 }),
+    craft: () => { bell({ f: 330, ratio: 2.76, index: 2.5, v: 0.12, d: 1.2, rev: 0.5 }); noise({ f: 3500, q: 3, v: 0.08, d: 0.06 }); tone({ f: 110, f2: 70, type: 'sawtooth', lp: 500, v: 0.08, d: 0.3 }); },
+    salvage: () => { noise({ type: 'lowpass', f: 1200, f2: 300, v: 0.2, d: 0.3 }); for (let i = 0; i < 3; i++) noise({ f: rnd(2500, 4500), q: 8, v: 0.05, d: 0.03, at: 0.05 + i * 0.04 }); },
+    levelup: () => { [392, 523, 784].forEach((f, i) => bell({ f, ratio: 2, index: 1, v: 0.07, d: 1.2, at: i * 0.09, rev: 0.7 })); tone({ f: 196, f2: 392, type: 'sine', v: 0.06, d: 0.5, rev: 0.6 }); },
+    roar: () => { tone({ f: 70, f2: 40, type: 'sawtooth', lp: 400, v: 0.35, d: 1.6, rev: 0.7 }); noise({ type: 'lowpass', f: 700, f2: 150, v: 0.35, d: 1.4, a: 0.1 }); bell({ f: 55, ratio: 1.41, index: 6, v: 0.25, d: 3 }); },
+    raise: () => { for (let i = 0; i < 4; i++) noise({ f: rnd(1500, 3000), q: 7, v: 0.08, d: 0.04, at: i * 0.06 }); tone({ f: 90, f2: 180, type: 'sawtooth', lp: 600, v: 0.1, d: 0.6, a: 0.2, rev: 0.7 }); },
+    legend: () => SFX.loot({ r: 3 }),
   };
   A.play = function (name, o) {
     if (!A.ready || A.settings.mute) return;
@@ -235,6 +241,9 @@
       case 'bell': A.play('bell'); break;
       case 'pickup': A.play('pickup'); break;
       case 'chest': A.play('chest'); break;
+      case 'levelup': A.play('levelup'); break;
+      case 'roar': A.play('roar'); break;
+      case 'raise': A.play('raise'); break;
       case 'ehit': if (ev.el === 'bleed') A.play('bleed'); else if (ev.el === 'poison') A.play('poison'); else if (ev.el === 'earth') A.play('stone'); break;
     }
   };
@@ -242,14 +251,14 @@
   // ================================================================ music
   // Each theme: root midi, scale (semitones), progression of scale degrees, tempo, timbres, specials.
   const THEMES = {
-    title: { root: 50, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 3, 4], bpm: 54, pad: 'saw', lead: 'bell', dens: 0.25, lp: 900 },
-    crypt: { root: 50, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 5, 3, 6], bpm: 60, pad: 'organ', lead: 'bell', dens: 0.3, lp: 1000, special: 'choir' },
-    mire: { root: 52, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 0, 6], bpm: 56, pad: 'saw', lead: 'pluck', dens: 0.35, lp: 600, special: 'bubbles' },
-    forge: { root: 48, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 4, 0], bpm: 78, pad: 'saw', lead: 'pluck', dens: 0.3, lp: 800, special: 'anvil' },
-    glacier: { root: 57, scale: [0, 2, 4, 6, 7, 9, 11], prog: [0, 3, 5, 4], bpm: 52, pad: 'glass', lead: 'bell', dens: 0.4, lp: 2600, special: 'sparkle' },
-    fungal: { root: 53, scale: [0, 2, 3, 5, 7, 9, 10], prog: [0, 3, 1, 4], bpm: 64, pad: 'wobble', lead: 'pluck', dens: 0.45, lp: 1200, special: 'drip' },
-    storm: { root: 54, scale: [0, 2, 3, 5, 7, 8, 10], prog: [0, 6, 5, 4], bpm: 92, pad: 'saw', lead: 'arp', dens: 0.6, lp: 1600, special: 'thunder' },
-    void: { root: 49, scale: [0, 1, 4, 5, 6, 8, 11], prog: [0, 1, 4, 3], bpm: 48, pad: 'glass', lead: 'bell', dens: 0.25, lp: 1400, special: 'swell' },
+    title: { root: 45, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 5, 4], bpm: 48, pad: 'saw', lead: 'bell', dens: 0.2, lp: 700, special: 'choir' },
+    crypt: { root: 45, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 5, 1, 6], bpm: 54, pad: 'organ', lead: 'bell', dens: 0.25, lp: 800, special: 'choir' },
+    mire: { root: 47, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 1, 0, 6], bpm: 52, pad: 'saw', lead: 'pluck', dens: 0.3, lp: 500, special: 'bubbles' },
+    forge: { root: 43, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 1, 4, 0], bpm: 72, pad: 'saw', lead: 'pluck', dens: 0.28, lp: 700, special: 'anvil' },
+    glacier: { root: 50, scale: [0, 2, 3, 5, 7, 8, 11], prog: [0, 5, 3, 4], bpm: 48, pad: 'glass', lead: 'bell', dens: 0.32, lp: 1800, special: 'sparkle' },
+    fungal: { root: 48, scale: [0, 2, 3, 6, 7, 9, 10], prog: [0, 3, 1, 4], bpm: 58, pad: 'wobble', lead: 'pluck', dens: 0.38, lp: 1000, special: 'drip' },
+    storm: { root: 49, scale: [0, 1, 3, 5, 7, 8, 10], prog: [0, 6, 1, 4], bpm: 86, pad: 'saw', lead: 'arp', dens: 0.5, lp: 1300, special: 'thunder' },
+    void: { root: 44, scale: [0, 1, 4, 5, 6, 8, 11], prog: [0, 1, 4, 3], bpm: 44, pad: 'glass', lead: 'bell', dens: 0.22, lp: 1100, special: 'swell' },
   };
   A.THEMES = THEMES;
   let sched = null, nextTime = 0, beat = 0, cur = null, padVoices = [], boss = false;
@@ -319,6 +328,9 @@
       if (beat % 8 === 0) padChord(th, notes, t, spb * 8);
       // bass
       if (beat % 8 === 0) tone({ f: mtof(notes[0] - 24), type: 'triangle', v: 0.13, d: spb * 7, t, bus: musicBus, lp: 400 });
+      // abyssal drone: a low root that never resolves, and a rare dissonant whisper
+      if (beat % 32 === 0) { tone({ f: mtof(th.root - 24), type: 'sawtooth', lp: 160, v: 0.05, a: 2, d: spb * 30, t, bus: musicBus, rev: 0.6 }); tone({ f: mtof(th.root - 24) * 1.005, type: 'sawtooth', lp: 160, v: 0.04, a: 2, d: spb * 30, t, bus: musicBus }); }
+      if (beat % 64 === 40 && Math.random() < 0.6) tone({ f: mtof(th.root + 6 + 12), type: 'sine', v: 0.018, a: 2.5, d: 1.5, t, bus: musicBus, rev: 0.95 });
       // melody
       const dens = th.dens * (0.6 + combatLevel * 0.6);
       if (th.lead === 'arp') { if (beat % 1 === 0 && Math.random() < 0.7) leadNote(th, t, notes[beat % 3] + 12, 'arp', 0.8); }

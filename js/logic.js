@@ -32,6 +32,7 @@
   G.leg = (st, id) => !!st.mods['leg_' + id];
   G.ename = function (e) {
     const d = G.edef(e);
+    if (e.kind === 'enemy' && e.rare) return `${e.rare}（${d.name}）`;
     if (e.kind === 'enemy' && e.elite && e.elite.length) return e.elite.map((a) => G.ELITES[a].name).join('·') + ' ' + d.name;
     return d.name;
   };
@@ -44,6 +45,7 @@
     return !!(d.boss || d.stationary || G.hasEl(e, 'heavy'));
   };
   G.fireImmune = function (st, e) {
+    if (G.hasEl(e, 'molten')) return true;
     if (e.kind === 'player') return G.mod(st, 'burnImmune') > 0 || G.leg(st, 'emberWalk');
     if (e.kind === 'obj') return true;
     return !!(G.edef(e).fireImmune || G.hasEl(e, 'fireproof'));
@@ -62,6 +64,11 @@
     return v;
   };
   G.isBossDepth = (d) => d % 5 === 0;
+  // world scale: the deeper you go, the harder everything hits (enemies, hazards, explosions, statuses)
+  G.ws = (st) => 1 + 0.08 * (Math.max(1, st.depth) - 1);
+  G.tierHp = (st) => 1 + 0.35 * (st.tier || 0);
+  G.tierDmg = (st) => 1 + 0.15 * (st.tier || 0);
+  G.scaleE = (st, n) => Math.max(n > 0 ? 1 : 0, Math.round(n * G.ws(st) * G.tierDmg(st)));
   // who is hostile to the player's side
   G.isFoe = (e) => e.kind === 'enemy' && !e.dead && !(e.charm > 0);
   G.unstoppable = (e) => G.hasEl(e, 'unstoppable') || (e.kind === 'enemy' && !!G.edef(e).boss);
@@ -74,10 +81,12 @@
     o = o || {};
     const d = G.ENEMIES[type] || G.BOSSES[type];
     const e = G.newEnt(st, 'enemy', type, x, y);
-    let hp = d.hp;
-    if (st.mutators.indexOf('hardened') >= 0) hp = Math.ceil(hp * 1.5);
-    if (st.depth > 10 && !d.boss) hp += Math.floor((st.depth - 10) / 4);
-    if (o.elite && o.elite.length) { e.elite = o.elite.slice(); hp = Math.ceil(hp * 1.5) + 1; }
+    let hp = d.hp * Math.pow(G.ws(st), 1.3) * G.tierHp(st);
+    if (st.mutators.indexOf('hardened') >= 0) hp = hp * 1.5;
+    if (o.elite && o.elite.length) { e.elite = o.elite.slice(); hp = hp * (o.rare ? 2.4 : 1.5) + 1; }
+    if (o.rare) e.rare = o.rare;
+    if (e.elite.indexOf('frenzied') >= 0) hp *= 0.7;
+    hp = Math.round(hp);
     if (o.hpMul) hp = Math.round(hp * o.hpMul);
     if (o.hpAdd) hp += o.hpAdd;
     if (o.hp) hp = o.hp;
@@ -124,9 +133,14 @@
 
   // ================================================================ damage & death
   const SHIELDABLE = { skill: 1, melee: 1, attack: 1 };
+  const WS_KINDS = { fire: 1, poison: 1, bleed: 1, lava: 1, trap: 1, explosion: 1, collision: 1, storm: 1, thorns: 1, fall: 1, frostbite: 1 };
+  const EL_OF_KIND = { fire: 'fire', lava: 'fire', storm: 'storm', poison: 'poison', frostbite: 'cold' };
   G.damage = function (st, e, amt, src) {
     if (!e || e.dead || amt <= 0) return 0;
     const d = G.edef(e);
+    if (WS_KINDS[src.kind] && !src.noScale) amt = Math.max(1, Math.round(amt * G.ws(st)));
+    if (src.kind === 'collision' && src.by === 'player' && src.impale) amt += src.impale;
+    if (src.kind === 'collision' && G.hasEl(e, 'juggernaut')) { G.emit('text', { x: e.x, y: e.y, t: '巨像', c: '#c0b0a0' }); return 0; }
     if (e.kind === 'obj') {
       if (d.tesla) { G.teslaDischarge(st, e); return 0; }
       if (!d.hp) return 0;
@@ -143,8 +157,15 @@
       if (diff <= 1) { G.emit('text', { x: e.x, y: e.y, t: '盾擋', c: '#c8cce8' }); G.emit('clang', { x: e.x, y: e.y }); return 0; }
     }
     if (e.mark) { amt *= 2; e.mark = 0; G.emit('text', { x: e.x, y: e.y, t: '標記 x2', c: '#ff6a6a' }); }
+    if (e.expose > 0) amt = Math.ceil(amt * 1.5);
+    if (G.hasEl(e, 'armored')) amt = Math.max(1, Math.ceil(amt * 0.75));
     if (e.kind === 'player') {
-      amt += G.mod(st, 'dmgTaken') - G.mod(st, 'dmgReduce');
+      const el = src.el || EL_OF_KIND[src.kind];
+      if (el === 'storm' && G.leg(st, 'thunderPlate')) return 0;
+      let red = G.mod(st, 'dmgReduce');
+      if (el === 'fire') red += G.mod(st, 'resFire'); else if (el === 'cold') red += G.mod(st, 'resCold'); else if (el === 'storm') red += G.mod(st, 'resStorm'); else if (el === 'poison') red += G.mod(st, 'resPoison');
+      amt += G.mod(st, 'dmgTaken') - red;
+      if (G.mod(st, 'dmgTakenPct')) amt = Math.ceil(amt * (1 + G.mod(st, 'dmgTakenPct') / 100));
       if (amt < 1) amt = 1;
     }
     if (G.hasEl(e, 'warded')) {
@@ -167,13 +188,29 @@
     }
     e.hp -= amt;
     G.emit('dmg', { x: e.x, y: e.y, n: amt, id: e.id, pl: e.kind === 'player' });
+    if (e.linkT > 0 && e.link && src.kind !== 'link') {
+      const mul = G.leg(st, 'fateChain') ? 2 : 1;
+      for (const id of e.link) {
+        const o = st.ents.find((x) => x.id === id && !x.dead);
+        if (!o) continue;
+        G.emit('zap', { x1: e.x, y1: e.y, x2: o.x, y2: o.y, c: '#c0a0ff' });
+        G.damage(st, o, amt * mul, { by: src.by, eid: src.eid, kind: 'link' });
+      }
+    }
+    if (e.kind === 'player' && src.kind === 'attack' && src.eid) {
+      const a = st.ents.find((o) => o.id === src.eid && !o.dead);
+      if (a && G.hasEl(a, 'cursing')) { for (const t of st.inv.skills) if (t && t.cdLeft > 0) t.cdLeft++; G.emit('text', { x: e.x, y: e.y, t: '咒縛', c: '#c060ff' }); }
+      if (a && G.leg(st, 'thunderPlate')) G.stormFrom(st, e.x, e.y, 2, [e.id], 1);
+      if (a && G.mod(st, 'thornsP') && G.cheb(a.x, a.y, e.x, e.y) <= 1) { G.emit('zap', { x1: e.x, y1: e.y, x2: a.x, y2: a.y, c: '#c0a070' }); G.damage(st, a, G.mod(st, 'thornsP'), { by: 'player', kind: 'reflect', noScale: true }); }
+    }
+    if (e.kind === 'enemy' && d.boss && e.hp > 0) G.bossPhaseCheck(st, e);
     if (e.kind === 'enemy') {
       G.wake(st, e);
       if (src.by === 'enemy' && src.eid && src.eid !== e.id) G.combo(st, 'friendly', e.x, e.y);
       if (src.by === 'player' && G.hasEl(e, 'reflective') && (src.kind === 'skill') && src.ox != null && G.cheb(src.ox, src.oy, e.x, e.y) >= 2) {
         const P = G.P(st);
         G.emit('zap', { x1: e.x, y1: e.y, x2: P.x, y2: P.y, c: '#e0e0ff' });
-        G.damage(st, P, 1, { by: 'enemy', eid: e.id, kind: 'reflect' });
+        G.damage(st, P, G.scaleE(st, 1), { by: 'enemy', eid: e.id, kind: 'reflect' });
       }
     }
     if (e.hp <= 0) {
@@ -223,8 +260,8 @@
       G.emit('pdeath', { x: e.x, y: e.y });
       return;
     }
-    if (e.kind === 'enemy' && !d.boss && st.mutators.indexOf('undying') >= 0 && !e.revived && src.kind !== 'fire' && src.kind !== 'fall' && src.kind !== 'self' && src.kind !== 'lava') {
-      e.revived = true; e.hp = 1; e.intent = null;
+    if (e.kind === 'enemy' && !d.boss && (st.mutators.indexOf('undying') >= 0 || G.hasEl(e, 'deathless')) && !e.revived && src.kind !== 'fire' && src.kind !== 'fall' && src.kind !== 'self' && src.kind !== 'lava') {
+      e.revived = true; e.hp = G.hasEl(e, 'deathless') ? Math.max(1, Math.ceil(e.mhp / 2)) : 1; e.intent = null;
       G.log(st, `${G.ename(e)} 從死亡中爬了起來！`, 'warn');
       G.emit('text', { x: e.x, y: e.y, t: '復活', c: '#b0ff90' });
       return;
@@ -240,13 +277,14 @@
     }
     // ---- enemy died
     st.stats.kills++;
+    st.floorKills = (st.floorKills || 0) + 1;
     G.emit('die', { x, y, color: d.color, big: !!d.boss, id: e.id, ekind: 'enemy', etype: e.type });
     if (src.charmed) G.combo(st, 'charmkill', x, y);
-    if (!d.boss && !d.small && src.kind !== 'fall') { st.corpses.push({ type: e.type, x, y }); if (st.corpses.length > 12) st.corpses.shift(); }
+    if (!d.boss && !d.small && src.kind !== 'fall') { st.corpses.push({ type: e.type, x, y, mhp: e.mhp }); if (st.corpses.length > 20) st.corpses.shift(); }
+    const P = G.P(st);
     if (byP) {
       st.actionKills = (st.actionKills || 0) + 1;
       if (st.actionKills === 3) G.combo(st, 'multikill', x, y);
-      const P = G.P(st);
       const kh = G.mod(st, 'killHeal'); if (kh) G.heal(st, P, kh);
       const kb = G.mod(st, 'killBlock'); if (kb) P.block += kb;
       const kc = G.mod(st, 'killCdr'); if (kc) G.reduceCds(st, kc);
@@ -255,21 +293,26 @@
         G.log(st, '掠奪者：你可以再行動一次！', 'good');
         G.emit('text', { x: P.x, y: P.y, t: '再動！', c: '#ff8c2e' });
       }
+      if (G.leg(st, 'corpseLord')) for (const a of st.ents) if (a.kind === 'ally' && a.type === 'skeleton' && !a.dead) G.heal(st, a, 2);
+      if (G.leg(st, 'abyssStep') && src.kind === 'fall') { G.heal(st, P, 3); G.reduceCds(st, 1); G.emit('text', { x: P.x, y: P.y, t: '深淵之踵', c: '#ff8c2e' }); }
     }
     if ((e.elite.length || d.boss) && G.leg(st, 'chrono')) { G.reduceCds(st, 99); G.emit('text', { x, y, t: '時之裂隙', c: '#ff8c2e' }); }
     if (st.mutators.indexOf('famine') < 0) {
       st.flask.prog++;
-      const need = Math.max(2, 4 - G.mod(st, 'flaskKills'));
+      const need = G.flaskNeed(st);
       if (st.flask.prog >= need) {
         st.flask.prog = 0;
         if (st.flask.charges < st.flask.max) { st.flask.charges++; G.emit('text', { x, y, t: '+血瓶', c: '#ff6a6a' }); }
       }
     }
+    G.runeXp(st, (1 + Math.floor(st.depth / 4)) + (e.elite.length ? 3 : 0) + (e.rare ? 6 : 0) + (d.boss ? 25 : 0));
     if (!d.small) {
       let g = 1 + Math.floor(st.depth / 3) + G.ri(st, 0, 1);
       if (e.elite.length) g *= 3;
-      if (d.boss) g = 30 + st.depth * 3;
+      if (e.rare) g *= 2;
+      if (d.boss) g = 30 + st.depth * 4;
       if (st.reward === 'gold') g *= 2;
+      if (G.leg(st, 'midas')) g *= 2;
       g = Math.round(g * (1 + G.mod(st, 'goldMul') * 0.25));
       st.gold += g;
       G.emit('gold', { x, y, n: g });
@@ -294,16 +337,16 @@
       G.explode(st, x, y, 1, d.dmg, { by: byP ? 'player' : 'enemy', eid: byP ? 0 : e.id, kind: 'explosion' });
     }
     if (G.hasEl(e, 'vengeful')) G.explode(st, x, y, 1, 3, { by: 'enemy', eid: e.id, kind: 'explosion' });
+    if (G.hasEl(e, 'molten')) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) G.ignite(st, x + dx, y + dy, 'env');
     if (st.mutators.indexOf('volatile') >= 0) G.explode(st, x, y, 1, 1, { by: byP ? 'player' : 'enemy', eid: byP ? 0 : e.id, kind: 'explosion' });
     if (G.leg(st, 'infernal') && e.burn > 0) G.explode(st, x, y, 1, 2, { by: 'player', kind: 'explosion' }, { fire: true });
     if (G.leg(st, 'frostHeart') && e.frz > 0) {
       for (const [dx, dy] of D) { const o = G.entAt(st, x + dx, y + dy); if (o && o.kind === 'enemy') G.applyFreeze(st, o); }
     }
+    if (byP && G.mod(st, 'killBurst') && !e.graved) { e.graved = true; G.explode(st, x, y, 1, G.mod(st, 'killBurst'), { by: 'player', kind: 'explosion' }, { c: '#c0c0a0' }); }
+    if (byP && src.kind === 'melee' && G.leg(st, 'butcher') && !e.butchered) { e.butchered = true; G.explode(st, x, y, 1, G.meleeBase(st), { by: 'player', kind: 'explosion', noScale: true }, { c: '#ff4040' }); }
     if (d.boss) G.bossDeath(st, e);
-    else if (e.elite.length) {
-      st.stats.elites++;
-      G.dropItem(st, x, y, G.genItem(st, { bonus: 2 + st.lootBonus + (st.reward === 'elite' ? 2 : 0) }));
-    } else if (!d.small && G.chance(st, 0.05)) G.dropItem(st, x, y, G.genItem(st, { bonus: st.lootBonus }));
+    else G.enemyDrops(st, e, x, y);
   };
 
   G.explode = function (st, x, y, r, dmg, src, o) {
@@ -318,9 +361,11 @@
       const t = G.entAt(st, tx, ty);
       if (t && !t.dead) targets.push(t);
     }
+    if (src.by === 'player') dmg += G.mod(st, 'explodeDmg');
     for (const t of targets) {
       if (t.dead) continue;
       if ((t.kind === 'obj' && G.edef(t).burst) || (t.kind === 'enemy' && G.edef(t).bomber)) G.combo(st, 'chainblast', t.x, t.y);
+      if (t.kind === 'ally' && src.by === 'player' && t.type === 'skeleton') continue;
       G.damage(st, t, dmg, src);
     }
   };
@@ -366,12 +411,14 @@
   };
 
   // ================================================================ statuses
-  G.applyBurn = function (st, e, by) {
+  G.applyBurn = function (st, e, by, dur) {
     if (e.dead || e.kind === 'obj' || G.fireImmune(st, e)) return;
     if (G.tile(st, e.x, e.y) === T.WATER) return;
     if (e.frz) { e.frz = 0; G.setCloud(st, e.x, e.y, 2, 3); G.combo(st, 'steam', e.x, e.y); G.emit('steam', { x: e.x, y: e.y }); }
     if (!e.burn) G.emit('text', { x: e.x, y: e.y, t: '燃燒', c: '#ff9a40' });
-    e.burn = 3; e.burnBy = by;
+    let n = dur || 3;
+    if (by === 'player' && e.kind !== 'player') n += G.mod(st, 'burnDur');
+    e.burn = Math.max(e.burn || 0, n); e.burnBy = by;
     if (e.poison > 0) G.toxicBlast(st, e, by);
   };
   G.toxicBlast = function (st, e, by) {
@@ -384,12 +431,12 @@
     const spl = Math.max(1, Math.floor(n / 2));
     for (const [dx, dy] of D) { const o = G.entAt(st, x + dx, y + dy); if (o && o.kind !== 'obj') G.damage(st, o, spl, { by: by === 'player' ? 'player' : 'env', kind: 'explosion' }); }
   };
-  G.applyFreeze = function (st, e) {
+  G.applyFreeze = function (st, e, extra) {
     if (e.dead || e.kind !== 'enemy') return;
     const d = G.edef(e);
     if (G.hasEl(e, 'frostproof') || d.frostImmune || G.hasEl(e, 'unstoppable') || e.frostImm > 0) { G.emit('text', { x: e.x, y: e.y, t: '抗寒', c: '#9ad8ff' }); return; }
     if (e.intent) G.combo(st, 'interrupt', e.x, e.y);
-    e.frz = 1 + G.mod(st, 'freezeDur');
+    e.frz = Math.max(e.frz || 0, 1 + G.mod(st, 'freezeDur') + (extra || 0));
     e.intent = null; e.burn = 0;
     G.emit('frost', { x: e.x, y: e.y });
   };
@@ -494,7 +541,7 @@
   };
 
   // lightning chain from a point
-  G.stormFrom = function (st, x, y, n, exclude) {
+  G.stormFrom = function (st, x, y, n, exclude, dmg) {
     const hit = new Set(exclude || []);
     if (G.TERR[G.tile(st, x, y)].conduct) G.conduct(st, x, y, hit);
     const far = G.leg(st, 'tempestRing');
@@ -514,7 +561,7 @@
       hit.add(best.id);
       const bx = best.x, by = best.y;
       if (best.kind === 'obj') G.teslaDischarge(st, best);
-      else G.damage(st, best, 1, { by: 'player', kind: 'storm' });
+      else G.damage(st, best, dmg || 1, { by: 'player', kind: 'storm' });
       if (G.TERR[G.tile(st, bx, by)].conduct) G.conduct(st, bx, by, hit);
       fx = bx; fy = by;
     }
@@ -539,10 +586,11 @@
     for (const o of victims) { hit.add(o.id); G.emit('hit', { x: o.x, y: o.y }); G.damage(st, o, dmg || 1, { by: by || 'player', kind: 'storm' }); }
   };
   // void element: pull neighbours of (x,y) one step toward it
-  G.implode = function (st, x, y, selfId) {
+  G.implode = function (st, x, y, selfId, rad) {
     const list = [];
+    const R = (rad || 2) + (G.leg(st, 'voidHeart') ? 1 : 0);
     for (const [dx, dy] of D) {
-      for (const r of [2, 1]) {
+      for (let r = R; r >= 1; r--) {
         const o = G.entAt(st, x + dx * r, y + dy * r);
         if (o && o.id !== selfId && o.kind !== 'player' && list.indexOf(o) < 0) list.push(o);
       }
@@ -555,7 +603,7 @@
       if (o.dead || G.immovable(st, o)) continue;
       const d = G.dirOf(x - o.x, y - o.y);
       if (d < 0) continue;
-      G.push(st, o, d, 1, { by: 'player' });
+      G.push(st, o, d, 1, { by: 'player', impale: G.leg(st, 'voidHeart') ? 2 : 0 });
       any = true;
     }
     if (any) G.combo(st, 'implode', x, y);
@@ -569,6 +617,7 @@
   };
   function collisionExtras(st, src, x, y, ids) {
     if (src.by !== 'player') return;
+    if (G.mod(st, 'collisionStun')) for (const id of ids) { const o = st.ents.find((q) => q.id === id && !q.dead && q.kind === 'enemy'); if (o) G.applyDaze(st, o); }
     if (G.leg(st, 'magnet')) G.stormFrom(st, x, y, 2, ids);
     if (G.leg(st, 'earthGrip')) {
       for (const [dx, dy] of D) { const o = G.entAt(st, x + dx, y + dy); if (o && o.kind === 'enemy' && ids.indexOf(o.id) < 0) G.damage(st, o, 1, { by: 'player', kind: 'collision' }); }
@@ -593,6 +642,7 @@
     if (G.immovable(st, e)) { G.emit('text', { x: e.x, y: e.y, t: '不動', c: '#bbbbbb' }); return; }
     const d = G.edef(e);
     if (e.kind === 'enemy' && d.heavy) dist -= 1;
+    if (e.kind === 'player') dist -= G.mod(st, 'stability');
     const roll = e.kind === 'obj' && d.roll;
     if (roll) { dist = 30; G.combo(st, 'boulder', e.x, e.y); }
     if (dist <= 0) return;
@@ -740,6 +790,13 @@
     for (let i = st.ground.length - 1; i >= 0; i--) {
       const g = st.ground[i];
       if (g.x !== P.x || g.y !== P.y) continue;
+      if (g.item.kind === 'mat') {
+        st.mats[g.item.mat] = (st.mats[g.item.mat] || 0) + g.item.n;
+        st.ground.splice(i, 1);
+        G.log(st, `拾取：${G.MATS[g.item.mat].name} ×${g.item.n}`, 'r' + Math.max(0, G.MATS[g.item.mat].r));
+        G.emit('pickup', { x: P.x, y: P.y, r: G.MATS[g.item.mat].r, mat: 1 });
+        continue;
+      }
       const slot = st.inv.bag.indexOf(null);
       if (slot < 0) { G.log(st, '背包已滿！分解一些物品來騰出空間。', 'warn'); return; }
       st.inv.bag[slot] = g.item;
@@ -765,8 +822,11 @@
       const it = st.inv.gear[slot];
       if (!it) continue;
       for (const a of it.affixes) add(a.k, a.v);
+      if (it.imp) for (const a of it.imp) add(a.k, a.v);
+      if (it.ins) add(it.ins.k, it.ins.v);
+      if (it.cmods) for (const a of it.cmods) add(a.k, a.v);
       if (it.leg) add('leg_' + it.leg, 1);
-      if (it.kind === 'armor' && G.ARMORS[it.base]) armorHp += G.ARMORS[it.base].hp;
+      if (it.kind === 'armor' && G.ARMORS[it.base]) armorHp += G.ARMORS[it.base].hp + Math.floor((it.ilvl || 1) / 4);
     }
     for (const b of st.boons) for (const [k, v] of G.BOONS[b].aff) add(k, v);
     if (m.leg_bloodPact) { add('maxHp', -6); add('cdr', 1); }
@@ -774,16 +834,24 @@
     if (m.leg_unmoving) add('waitBlock', 4);
     if (m.leg_hourglass) add('undo', 2);
     if (m.leg_gravity) add('meleePush', 1);
+    if (m.leg_seerHood) add('vision', 3);
+    if (m.leg_heartAbyss) add('flaskMax', -1);
     st.rawMods = Object.assign({}, m);
     for (const k in G.CAPS) if (m[k] > G.CAPS[k]) m[k] = G.CAPS[k];
     add('maxHp', armorHp);
     st.mods = m;
     const P = G.P(st);
-    P.mhp = Math.max(4, st.baseHp + (m.maxHp || 0));
+    let mhp = st.baseHp + (m.maxHp || 0);
+    if (m.maxHpPct) mhp = Math.round(mhp * (1 + m.maxHpPct / 100));
+    P.mhp = Math.max(4, mhp);
     P.hp = Math.min(P.hp, P.mhp);
     st.flask.max = Math.max(1, 3 + (m.flaskMax || 0));
     st.flask.charges = Math.min(st.flask.charges, st.flask.max);
   };
+  G.flaskNeed = (st) => Math.max(2, 5 - G.mod(st, 'flaskKills') + Math.floor((st.tier || 0) / 2));
+  G.flaskHeal = (st) => { const P = G.P(st); let h = Math.ceil(P.mhp * 0.35) + G.mod(st, 'flaskHeal') - G.mod(st, 'flaskLess'); if (st.mutators.indexOf('cursed') >= 0) h = Math.ceil(h / 2); return Math.max(1, h); };
+  G.weaponDmg = (it) => { const wd = G.WEAPONS[it ? it.base : 'fist'] || G.FIST; return wd.dmg + (it ? Math.floor((it.ilvl || 1) / 5) : 0); };
+  G.meleeBase = (st) => G.weaponDmg(st.inv.gear.weapon) + G.mod(st, 'meleeDmg') + (st.floorFlags.soul || 0);
 
   // ================================================================ awareness
   G.updateAwake = function (st) {
@@ -809,20 +877,24 @@
     const P = G.P(st);
     const w = st.inv.gear.weapon;
     const wt = w ? w.base : 'fist';
-    const wd = G.WEAPONS[wt] || G.FIST;
+    const il = w ? (w.ilvl || 1) : 1;
     const mom = st.momentum || 0; st.momentum = 0;
     const s = {
-      by: 'player', melee: true, dmg: wd.dmg + G.mod(st, 'meleeDmg') + mom,
+      by: 'player', melee: true, dmg: G.meleeBase(st) + mom,
       push: G.mod(st, 'meleePush') + (wt === 'hammer' ? 1 : 0),
-      fire: G.mod(st, 'meleeBurn') > 0, mark: G.mod(st, 'meleeMark') > 0, storm: G.leg(st, 'conductor'),
-      poison: G.mod(st, 'meleePoison') > 0, bleed: G.mod(st, 'meleeBleed') > 0,
+      fire: G.mod(st, 'meleeBurn') > 0, mark: G.mod(st, 'meleeMark') > 0, storm: G.leg(st, 'conductor') || G.leg(st, 'stormGrip'),
+      chainN: G.leg(st, 'stormGrip') ? 2 : 1, chainDmg: 1,
+      poison: G.mod(st, 'meleePoison') > 0 ? 2 : 0, bleed: G.mod(st, 'meleeBleed') > 0 || wt === 'scythe' ? 3 : 0,
+      root: wt === 'mace' ? 1 : 0, flail: wt === 'flail',
     };
     const dx = D[dir][0], dy = D[dir][1];
     const tx = P.x + dx, ty = P.y + dy;
     G.emit('swing', { x: P.x, y: P.y, dir, w: wt });
     const main = G.entAt(st, tx, ty);
     let dmg = s.dmg;
-    if (wt === 'dagger' && main && main.kind === 'enemy' && (main.burn || main.frz || main.mark || main.root || main.poison || main.bleed || main.daze || !main.awake)) dmg += 3;
+    if (wt === 'dagger' && main && main.kind === 'enemy' && (main.burn || main.frz || main.mark || main.root || main.poison || main.bleed || main.daze || main.expose || !main.awake)) dmg += 3 + Math.floor(il / 5);
+    if (wt === 'rapier' && st.prevMoved) dmg += 2 + Math.floor(il / 6);
+    if (wt === 'flail' && main) main.block = 0;
     if (wt === 'spear') G.hitTile(st, Object.assign({}, s, { push: 0 }), tx + dx, ty + dy, { dmg, push: 0 });
     G.hitTile(st, s, tx, ty, { dmg, pushDir: dir });
     if (wt === 'axe') {
@@ -832,6 +904,10 @@
       }
     }
     if (wt === 'staff' && main && main.kind === 'enemy') G.reduceCds(st, 1);
+    if (G.leg(st, 'soulEater')) {
+      const k = st.floorKills || 0;
+      st.floorFlags.soul = Math.floor(k / 4);
+    }
   };
 
   G.tryMove = function (st, dir) {
@@ -863,6 +939,11 @@
     if (mm) st.momentum = Math.min(mm, (st.momentum || 0) + 1);
     G.stepTo(st, P, nx, ny, { by: 'env' }, false);
     G.emit('step', { x: P.x, y: P.y, tile: G.tile(st, P.x, P.y), dir });
+    const mb = G.mod(st, 'moveBlock'); if (mb && !P.dead) P.block += mb;
+    if (G.leg(st, 'quakeStep') && !P.dead) {
+      for (const [ddx, ddy] of D) { const o = G.entAt(st, P.x + ddx, P.y + ddy); if (o && o.kind === 'enemy') { G.damage(st, o, 1, { by: 'player', kind: 'collision' }); if (!o.dead) G.push(st, o, G.dirOf(ddx, ddy), 1, { by: 'player' }); } }
+      G.emit('shake', { n: 3 });
+    }
     if (G.leg(st, 'frostStep') && !P.dead) for (const [ddx, ddy] of D) if (G.tile(st, P.x + ddx, P.y + ddy) === T.WATER) G.freezeTile(st, P.x + ddx, P.y + ddy);
     return { ok: true, moved: true };
   };
@@ -871,9 +952,9 @@
     const P = G.P(st);
     if (st.flask.charges <= 0) { G.log(st, '血瓶已經空了。擊殺敵人可以重新充能。', 'warn'); return false; }
     if (P.hp >= P.mhp) { G.log(st, '你的生命已經是滿的。', 'warn'); return false; }
-    let h = 6 + G.mod(st, 'flaskHeal');
-    if (st.mutators.indexOf('cursed') >= 0) h = Math.ceil(h / 2);
+    const h = G.flaskHeal(st);
     st.flask.charges--;
+    if (G.mod(st, 'cdOnFlask')) G.reduceCds(st, G.mod(st, 'cdOnFlask'));
     P.burn = 0; P.poison = 0; P.bleed = 0;
     G.heal(st, P, h);
     G.log(st, '你喝下血瓶，回復了生命並清除了燃燒、劇毒與流血。', 'good');
@@ -887,7 +968,14 @@
     const P = G.P(st);
     let used = false, res = null;
     st.lastMoveDir = -1;
-    if (a.t === 'move') { res = G.tryMove(st, a.dir); used = res.ok; if (res.moved) st.lastMoveDir = a.dir; }
+    st.prevMoved = !!st._moved; st._moved = false;
+    if (a.t === 'move') {
+      res = G.tryMove(st, a.dir); used = res.ok;
+      if (res.moved) {
+        st.lastMoveDir = a.dir; st._moved = true;
+        if (G.leg(st, 'windwalker') && !P.dead && (st.windCd || 0) <= 0) { st.windCd = 3; st.extraTurn = true; G.emit('text', { x: P.x, y: P.y, t: '風行', c: '#c0f0ff' }); }
+      }
+    }
     else if (a.t === 'wait') {
       const b = G.mod(st, 'waitBlock');
       if (b) { P.block += b; G.emit('text', { x: P.x, y: P.y, t: '+' + b + ' 格擋', c: '#7ab8ff' }); }
@@ -922,6 +1010,8 @@
     st.turn++;
     P.block = 0;
     st.reaverUsed = false;
+    if (st.windCd > 0) st.windCd--;
+    const rg = G.mod(st, 'regen'); if (rg && st.turn % 3 === 0) G.heal(st, P, rg);
     for (const t of st.inv.skills) if (t && t.cdLeft > 0) t.cdLeft--;
     if (st.pending.length) {
       const now = st.pending.filter((p) => (p.at || 0) <= st.turn);
@@ -958,6 +1048,9 @@
         e.poison--;
       }
       if (!e.dead && e.bleed > 0) e.bleed--;
+      if (e.expose > 0) e.expose--;
+      if (e.linkT > 0) { e.linkT--; if (!e.linkT) e.link = null; }
+      if (!e.dead && e.frz > 0 && e.kind === 'enemy' && G.leg(st, 'frostbite')) G.damage(st, e, 2, { by: 'player', kind: 'frostbite' });
     }
     // vents
     const vented = st.ents.filter((e) => !e.dead && G.tile(st, e.x, e.y) === T.VENT && !G.isFlying(st, e) && !G.immovable(st, e));
@@ -1030,8 +1123,10 @@
       foes.sort((p, q) => G.cheb(p.x, p.y, a.x, a.y) - G.cheb(q.x, q.y, a.x, a.y) || p.id - q.id);
       const f = foes[0];
       if (G.cheb(f.x, f.y, a.x, a.y) === 1) {
-        G.emit('slash', { x: f.x, y: f.y, c: '#80e8a0' });
-        G.damage(st, f, G.ALLIES[a.type].dmg, { by: 'ally', kind: 'attack', ox: a.x, oy: a.y });
+        G.emit('slash', { x: f.x, y: f.y, c: a.type === 'skeleton' ? '#a0f0c0' : '#80e8a0' });
+        G.emit('eattack', { id: a.id, x: a.x, y: a.y, dir: G.dirOf(f.x - a.x, f.y - a.y) });
+        if (a.sk) G.hitEntity(st, Object.assign({}, a.sk, { _hit: null }), f, { dmg: a.adm || 1, ox: a.x, oy: a.y, pushDir: G.dirOf(f.x - a.x, f.y - a.y) });
+        else G.damage(st, f, G.ALLIES[a.type].dmg + G.mod(st, 'allyDmg'), { by: 'ally', kind: 'attack', ox: a.x, oy: a.y });
         continue;
       }
       const dist = G.distMap(st, f.x, f.y);
@@ -1082,6 +1177,7 @@
     boss: { name: '首領', desc: '深淵的守門者在此等待。擊敗它獲得傳奇戰利品。' },
   };
 
+  G.floorUndo = (st) => st.mutators.indexOf('cursed') >= 0 ? 0 : Math.max(0, (st.baseUndo || 0) + G.mod(st, 'undo'));
   G.descend = function (st, opt) {
     st.depth++;
     st.stats.maxDepth = Math.max(st.stats.maxDepth, st.depth);
@@ -1089,15 +1185,16 @@
     st.reward = (opt && opt.reward) || null;
     st.biome = (opt && opt.biome) || st.biome || 'crypt';
     if (G.isBossDepth(st.depth)) st.biome = G.BIOME_OF_BOSS[G.bossTypeFor(st.depth)];
-    st.lootBonus = st.mutators.length + Math.floor(st.depth / 4);
+    st.lootBonus = st.mutators.length + Math.floor(st.depth / 4) + (st.tier || 0);
     const P = G.P(st);
-    P.hp = Math.min(P.mhp, P.hp + 3);
+    const dh = G.mod(st, 'descendHeal'); if (dh) G.heal(st, P, dh);
+    st.floorKills = 0;
     st.fell = false; st.onStairs = false; st.momentum = 0; st.extraTurn = false;
     for (const t of st.inv.skills) if (t) t.cdLeft = 0;
     for (const m of st.mutators) G.discover('mutators', m);
     G.discover('biomes', st.biome);
     G.recalc(st);
-    st.undo = st.mutators.indexOf('cursed') >= 0 ? 0 : (st.baseUndo || 1) + G.mod(st, 'undo');
+    st.undo = G.floorUndo(st);
     G.genFloor(st);
     G.log(st, `你進入了深淵第 ${st.depth} 層：${G.BIOMES[st.biome].name}。`, 'depth');
   };
@@ -1110,21 +1207,26 @@
     G.dropItem(st, e.x, e.y, legs.length ? G.mkLegend(st, G.pick(st, legs)) : G.genItem(st, { rarity: 2 }));
     G.dropItem(st, e.x, e.y, G.genItem(st, { kind: 'tablet', rarity: 2 }));
     G.dropItem(st, e.x, e.y, G.genItem(st, { kind: 'support' }));
-    G.dropItem(st, e.x, e.y, G.genItem(st, { bonus: b }));
+    G.dropItem(st, e.x, e.y, G.genItem(st, { bonus: b, rarity: 2 }));
+    for (let i = 0; i < 5 + (st.tier || 0); i++) G.dropItem(st, e.x, e.y, G.mkMat(st, G.rollMat(st, 3), 1));
+    G.dropItem(st, e.x, e.y, G.mkMat(st, G.pick(st, ['ascend', 'exalt', 'fuse', 'corrupt', 'prism']), 1));
     G.log(st, `${G.ename(e)} 倒下了！通往更深處的階梯出現了。`, 'good');
     G.emit('shake', { n: 14 });
     for (const o of st.ents) if (o.kind === 'enemy' && !o.dead && o !== e) G.kill(st, o, { by: 'env', kind: 'fall' });
     if (st.depth === 10) st.victory = true;
+    G.log(st, '首領的殘骸散落著閃耀的通貨。', 'good');
   };
 
   // ================================================================ interactions
   G.openChest = function (st, o) {
     o.dead = true;
     const bonus = (o.bonus || 0) + st.lootBonus;
-    let n = 2 + (G.chance(st, 0.35) ? 1 : 0);
+    let n = 1 + (G.chance(st, 0.4) ? 1 : 0);
     const items = [];
-    if (o.armory) { items.push(G.genItem(st, { kind: 'tablet', bonus: bonus + 1 })); items.push(G.genItem(st, { kind: 'support' })); n = 1; }
+    if (o.armory) { items.push(G.genItem(st, { kind: 'tablet', bonus: bonus + 1 })); items.push(G.genItem(st, { kind: 'support' })); n = 0; }
     for (let i = 0; i < n; i++) items.push(G.genItem(st, { bonus }));
+    const nm = 2 + G.ri(st, 0, 1) + (o.bonus || 0);
+    for (let i = 0; i < nm; i++) items.push(G.mkMat(st, G.rollMat(st, bonus), 1));
     for (const it of items) G.dropItem(st, o.x, o.y, it);
     const g = Math.round((8 + st.depth * 3 + G.ri(st, 0, 10)) * (1 + G.mod(st, 'goldMul') * 0.25));
     st.gold += g;

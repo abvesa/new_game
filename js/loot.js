@@ -2,91 +2,128 @@
 (function () {
   // ---------------------------------------------------------------- generation
   G.rollRarity = function (st, bonus) {
-    const b = Math.max(0, bonus || 0);
-    return G.wpick(st, [[0, Math.max(8, 55 - 6 * b)], [1, 32 + b], [2, 11 + 3 * b], [3, 1.5 + 1.2 * b]]);
+    const b = Math.max(0, bonus || 0) + G.mod(st, 'rarityFind');
+    return G.wpick(st, [[0, Math.max(10, 42 - 4 * b)], [1, 38 + b], [2, 15 + 2.5 * b], [3, 1.2 + 0.7 * b]]);
   };
+  G.dropIlvl = (st, bonus) => Math.max(1, st.depth + (st.tier || 0) * 2 + Math.max(0, bonus || 0) + G.ri(st, -1, 1));
   G.genItem = function (st, o) {
     o = o || {};
-    const kind = o.kind || G.wpick(st, [['weapon', 12], ['armor', 10], ['amulet', 8], ['ring', 11], ['tablet', 20], ['support', 22]]);
-    if (kind === 'support') return G.mkSupport(st, o.sup || G.pick(st, st.pool.supports));
+    const kind = o.kind || G.wpick(st, [['weapon', 10], ['armor', 8], ['helm', 7], ['gloves', 7], ['boots', 7], ['amulet', 6], ['ring', 9], ['tablet', 13], ['support', 16]]);
+    const ilvl = o.ilvl || G.dropIlvl(st, o.bonus);
+    if (kind === 'support') return G.mkSupport(st, o.sup || G.pick(st, st.pool.supports), G.startLvl(st, ilvl));
     let rar = o.rarity != null ? o.rarity : G.rollRarity(st, o.bonus);
-    if (kind === 'tablet') return G.mkTablet(st, o.core || G.pick(st, st.pool.cores), rar);
+    if (kind === 'tablet') {
+      const t = G.mkTablet(st, o.core || G.pick(st, st.pool.cores), rar);
+      t.lvl = G.startLvl(st, ilvl);
+      if (G.VARIANTS[t.core] && G.chance(st, 0.06 + 0.03 * rar)) { t.vt = G.pick(st, G.VARIANTS[t.core]).id; t.name = G.coreName(t) + '石板'; }
+      return t;
+    }
     if (rar === 3) {
-      const legs = st.pool.legends.filter((l) => { const s = G.LEGENDS[l].slot; return s === kind; });
-      if (legs.length) return G.mkLegend(st, G.pick(st, legs));
+      const legs = st.pool.legends.filter((l) => G.LEGENDS[l].slot === kind);
+      if (legs.length) return G.mkLegend(st, G.pick(st, legs), ilvl);
       rar = 2;
     }
-    return G.mkGear(st, kind, rar, o.base);
+    return G.mkGear(st, kind, rar, o.base, ilvl);
   };
-  function rollAffixes(st, kind, n, exclude) {
-    const pool = Object.keys(G.AFFIXES).filter((k) => G.AFFIXES[k].slots.indexOf(kind) >= 0 && (!exclude || exclude.indexOf(k) < 0));
+  G.startLvl = (st, ilvl) => Math.max(1, Math.min(12, 1 + Math.floor((ilvl - 1) / 3) + G.ri(st, -1, 1)));
+  function rollTier(st, ilvl) {
+    const max = G.affixTier(ilvl);
+    const lo = Math.max(1, max - 3);
+    const opts = [];
+    for (let t = lo; t <= max; t++) opts.push([t, 1 + (max - t)]);
+    return G.wpick(st, opts);
+  }
+  G.rollTier = rollTier;
+  function affixPool(kind, exclude) {
+    return Object.keys(G.AFFIXES).filter((k) => G.AFFIXES[k].slots.indexOf(kind) >= 0 && (!exclude || exclude.indexOf(k) < 0));
+  }
+  G.affixPool = affixPool;
+  G.mkAffix = function (st, k, ilvl, tier) {
+    const t = tier || rollTier(st, ilvl);
+    const A = G.AFFIXES[k];
+    if (A.fix) { const v = A.fix.length > 1 ? A.fix[Math.min(A.fix.length - 1, G.ri(st, 0, A.fix.length - 1))] : A.fix[0]; return { k, v, t: 1, fix: 1 }; }
+    return { k, v: A.tv(t), t };
+  };
+  function rollAffixes(st, kind, n, exclude, ilvl) {
+    const pool = affixPool(kind, exclude);
     const out = [];
     for (let i = 0; i < n && pool.length; i++) {
       const k = G.wpick(st, pool.map((p) => [p, G.AFFIXES[p].w || 5]));
       pool.splice(pool.indexOf(k), 1);
-      const vals = G.AFFIXES[k].vals;
-      out.push({ k, v: vals[Math.min(vals.length - 1, G.ri(st, 0, vals.length - 1))] });
+      out.push(G.mkAffix(st, k, ilvl || st.depth));
     }
     return out;
   }
   G.rollAffixes = rollAffixes;
-  G.mkGear = function (st, kind, rar, base) {
-    let b = base;
-    if (kind === 'weapon') b = b || G.pick(st, Object.keys(G.WEAPONS));
-    else if (kind === 'armor') b = b || G.pick(st, Object.keys(G.ARMORS));
-    else b = kind;
-    let n = rar + ((kind === 'ring' || kind === 'amulet') ? 1 : 0);
-    n = Math.min(3, n);
-    const it = { uid: st.nextUid++, kind, base: b, rarity: rar, affixes: rollAffixes(st, kind, n) };
+  G.baseDef = (it) => (G.BASES[it.kind] || {})[it.base] || null;
+  // recompute ilvl-dependent parts (implicit)
+  G.refreshItem = function (it) {
+    const b = G.baseDef(it);
+    it.imp = [];
+    if (b && b.imp && G.AFFIXES[b.imp]) {
+      const t = G.implicitTier(it.ilvl || 1);
+      const A = G.AFFIXES[b.imp];
+      it.imp.push({ k: b.imp, v: A.fix ? A.fix[0] : A.tv(t), t: A.fix ? 1 : t, fix: A.fix ? 1 : 0 });
+    }
+    return it;
+  };
+  G.basesFor = (kind, ilvl) => Object.keys(G.BASES[kind] || {}).filter((k) => (G.BASES[kind][k].minIlvl || 0) <= ilvl);
+  G.mkGear = function (st, kind, rar, base, ilvl) {
+    ilvl = ilvl || st.depth;
+    const b = base || G.pick(st, G.basesFor(kind, ilvl));
+    const n = rar === 0 ? 0 : rar === 1 ? G.ri(st, 1, 2) : G.ri(st, 3, 4);
+    const it = { uid: st.nextUid++, kind, base: b, rarity: rar, ilvl, affixes: rollAffixes(st, kind, n, null, ilvl), ins: null };
+    G.refreshItem(it);
     it.name = gearName(st, it);
     return it;
   };
-  G.mkLegend = function (st, id) {
+  G.mkLegend = function (st, id, ilvl) {
     const L = G.LEGENDS[id];
     const kind = L.slot;
-    const base = L.base || (kind === 'weapon' ? 'sword' : kind === 'armor' ? 'leather' : kind);
-    return { uid: st.nextUid++, kind, base, rarity: 3, leg: id, affixes: rollAffixes(st, kind, 1), name: L.name };
+    ilvl = ilvl || st.depth;
+    const base = L.base || G.pick(st, Object.keys(G.BASES[kind]));
+    const it = { uid: st.nextUid++, kind, base, rarity: 3, leg: id, rank: 1, ilvl, affixes: rollAffixes(st, kind, G.ri(st, 1, 2), null, ilvl), name: L.name, ins: null };
+    return G.refreshItem(it);
   };
   G.mkTablet = function (st, core, rar) {
     const n = [1, G.ri(st, 1, 2), 2, 3][rar];
-    return { uid: st.nextUid++, kind: 'tablet', core, rarity: rar, sockets: new Array(n).fill(null), cdLeft: 0, name: G.CORES[core].name + '石板' };
+    return { uid: st.nextUid++, kind: 'tablet', core, rarity: rar, sockets: new Array(n).fill(null), slv: new Array(n).fill(1), sxp: new Array(n).fill(0), lvl: 1, xp: 0, cdLeft: 0, name: G.CORES[core].name + '石板' };
   };
-  G.mkSupport = function (st, sup) {
-    return { uid: st.nextUid++, kind: 'support', sup, rarity: -1, name: G.SUPPORTS[sup].name + '符文' };
+  G.mkSupport = function (st, sup, lvl) {
+    return { uid: st.nextUid++, kind: 'support', sup, rarity: -1, lvl: lvl || 1, xp: 0, name: G.SUPPORTS[sup].name + '符文' };
   };
   function baseName(it) {
-    if (it.kind === 'weapon') return (G.WEAPONS[it.base] || G.FIST).name;
-    if (it.kind === 'armor') return G.ARMORS[it.base].name;
-    if (it.kind === 'amulet') return '護符';
-    if (it.kind === 'ring') return '戒指';
-    return '';
+    const b = G.baseDef(it);
+    if (b) return b.name;
+    if (it.kind === 'weapon') return G.FIST.name;
+    return G.SLOT_NAMES[it.kind] || '';
   }
   G.baseName = baseName;
   function gearName(st, it) {
     const b = baseName(it);
-    if (it.rarity === 0) return it.affixes.length ? G.AFFIXES[it.affixes[0].k].adj + b : b;
+    if (it.rarity === 0) return b;
     if (it.rarity === 1) return (it.affixes[0] ? G.AFFIXES[it.affixes[0].k].adj : '') + '之' + b;
     return G.pick(st, G.RARE_A) + G.pick(st, G.RARE_B);
   }
+  G.gearName = gearName;
   G.itemName = (it) => it.name;
-  G.itemColor = (it) => it.kind === 'support' ? G.SUPPORTS[it.sup].color : G.RCOL[it.rarity];
+  G.itemColor = (it) => it.kind === 'support' ? G.SUPPORTS[it.sup].color : it.kind === 'mat' ? G.MATS[it.mat].color : G.RCOL[Math.max(0, it.rarity)];
   G.price = function (it) {
-    if (it.kind === 'support') return 30;
-    if (it.kind === 'tablet') return [20, 35, 65, 130][it.rarity];
-    return [15, 30, 60, 140][it.rarity];
+    if (it.kind === 'support') return 30 + (it.lvl || 1) * 4;
+    if (it.kind === 'tablet') return [20, 35, 65, 130][it.rarity] + (it.lvl || 1) * 4;
+    return [15, 30, 60, 140][it.rarity] + (it.ilvl || 1) * 2;
   };
-  G.salvageValue = (it) => Math.max(2, Math.floor(G.price(it) / 4));
+  G.salvageValue = (it) => Math.max(1, Math.floor(G.price(it) / 8));
 
   G.genStock = function (st) {
     const b = st.lootBonus + 1;
     const stock = [
       G.genItem(st, { kind: 'tablet', bonus: b }),
       G.genItem(st, { kind: 'support' }),
-      G.genItem(st, { kind: 'support' }),
-      G.genItem(st, { kind: G.pick(st, ['weapon', 'armor']), bonus: b }),
-      G.genItem(st, { kind: G.pick(st, ['amulet', 'ring']), bonus: b }),
+      G.genItem(st, { kind: G.pick(st, ['weapon', 'armor', 'helm']), bonus: b }),
+      G.genItem(st, { kind: G.pick(st, ['gloves', 'boots', 'amulet', 'ring']), bonus: b }),
     ];
-    return stock.map((item) => ({ item, price: Math.round(G.price(item) * (1 + st.depth * 0.04)) }));
+    return stock.map((item) => ({ item, price: Math.round(G.price(item) * (1 + st.depth * 0.05)) }));
   };
 
   // ---------------------------------------------------------------- inventory ops
@@ -138,8 +175,10 @@
     const tab = where.skill != null ? st.inv.skills[where.skill] : st.inv.bag[where.bag];
     if (!tab || tab.kind !== 'tablet' || si >= tab.sockets.length) return false;
     const old = tab.sockets[si];
-    tab.sockets[si] = gem.sup;
-    st.inv.bag[bi] = old ? G.mkSupport(st, old) : null;
+    tab.slv = tab.slv || []; tab.sxp = tab.sxp || [];
+    const oldLv = tab.slv[si] || 1, oldXp = tab.sxp[si] || 0;
+    tab.sockets[si] = gem.sup; tab.slv[si] = gem.lvl || 1; tab.sxp[si] = gem.xp || 0;
+    if (old) { const g = G.mkSupport(st, old, oldLv); g.xp = oldXp; st.inv.bag[bi] = g; } else st.inv.bag[bi] = null;
     G.discover('supports', gem.sup);
     return true;
   };
@@ -147,18 +186,18 @@
     const tab = st.inv.skills[skillSlot];
     const fi = G.bagFree(st);
     if (!tab || !tab.sockets[si] || fi < 0) return false;
-    st.inv.bag[fi] = G.mkSupport(st, tab.sockets[si]);
-    tab.sockets[si] = null;
+    const g = G.mkSupport(st, tab.sockets[si], (tab.slv && tab.slv[si]) || 1); g.xp = (tab.sxp && tab.sxp[si]) || 0;
+    st.inv.bag[fi] = g;
+    tab.sockets[si] = null; if (tab.slv) tab.slv[si] = 1; if (tab.sxp) tab.sxp[si] = 0;
     return true;
   };
   G.salvage = function (st, bi) {
     const it = st.inv.bag[bi];
-    if (!it) return 0;
-    let v = G.salvageValue(it);
-    if (it.kind === 'tablet') for (const s of it.sockets) if (s) v += 7;
+    if (!it) return null;
+    const got = G.salvageYield(st, it, true);
     st.inv.bag[bi] = null;
-    st.gold += v;
-    return v;
+    for (const k in got) if (k === 'gold') st.gold += got[k]; else st.mats[k] = (st.mats[k] || 0) + got[k];
+    return got;
   };
 
   // ---------------------------------------------------------------- events
@@ -286,9 +325,10 @@
       choices: (st) => {
         const out = [];
         st.inv.skills.forEach((t, i) => {
-          if (t && t.sockets.length < 3) out.push({ t: `熔鑄【${G.CORES[t.core].name}】（技能槽 ${i + 1}）→ 插槽 +1`, run: (st) => { t.sockets.push(null); return `【${G.CORES[t.core].name}】石板現在有 ${t.sockets.length} 個插槽。`; } });
+          if (t && t.sockets.length < 5) out.push({ t: `熔鑄【${G.coreName(t)}】（技能槽 ${i + 1}）→ 插槽 +1`, run: (st) => { t.sockets.push(null); t.slv = t.slv || []; t.sxp = t.sxp || []; t.slv.push(1); t.sxp.push(0); return `【${G.coreName(t)}】石板現在有 ${t.sockets.length} 個插槽。`; } });
         });
-        if (!out.length) out.push({ t: '你的技能石板都已經有 3 個插槽了。熔煉一塊新的石板（獲得隨機魔法石板）', run: (st, o) => { G.dropItem(st, o.x, o.y, G.genItem(st, { kind: 'tablet', rarity: 1 })); return '熔爐吐出一塊新的石板。'; } });
+        out.push({ t: '把熔爐的餘燼收進行囊（灰燼 ×12、鑿孔錐 ×1）', run: (st) => { st.mats.ash = (st.mats.ash || 0) + 12; st.mats.drill = (st.mats.drill || 0) + 1; return '你小心地收起了還在發光的餘燼。'; } });
+        if (!out.length) out.push({ t: '你的技能石板都已經有 5 個插槽了。熔煉一塊新的石板（獲得隨機魔法石板）', run: (st, o) => { G.dropItem(st, o.x, o.y, G.genItem(st, { kind: 'tablet', rarity: 1 })); return '熔爐吐出一塊新的石板。'; } });
         return out;
       },
     },
@@ -309,12 +349,12 @@
     const o = G.ORIGINS[origin];
     const pool = opts.pool || G.BASE_POOL;
     const st = {
-      ver: 2, seed, rng: G.hash(seed, 99), origin, depth: 1, turn: 1, map: null, ents: [], nextId: 1, nextUid: 1,
-      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1,
-      inv: { skills: [null, null, null, null], gear: { weapon: null, armor: null, amulet: null, ring1: null, ring2: null }, bag: new Array(12).fill(null) },
+      ver: 3, seed, rng: G.hash(seed, 99), origin, depth: 1, turn: 1, map: null, ents: [], nextId: 1, nextUid: 1,
+      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1, tier: opts.tier || 0, mats: {}, inscr: [],
+      inv: { skills: [null, null, null, null], gear: { weapon: null, helm: null, armor: null, gloves: null, boots: null, amulet: null, ring1: null, ring2: null }, bag: new Array(16).fill(null) },
       flask: { charges: 2 + (opts.perks && opts.perks.flask ? 1 : 0), max: 3, prog: 0 },
       boons: [], mutators: [], reward: null, lootBonus: 0, baseHp: o.hp, mods: {},
-      baseUndo: 1 + (opts.perks && opts.perks.undo ? 1 : 0), undo: 1,
+      baseUndo: ((opts.tier || 0) >= 2 ? 0 : 1) + (opts.perks && opts.perks.undo ? 1 : 0), undo: 1,
       log: [], stats: { kills: 0, combos: {}, turns: 0, bosses: 0, maxDepth: 1, elites: 0 },
       floorFlags: {}, castCount: 0, momentum: 0,
       pool: { cores: pool.cores.slice(), supports: pool.supports.slice(), legends: pool.legends.slice() },
@@ -322,17 +362,18 @@
     };
     const P = G.newEnt(st, 'player', 'player', 0, 0);
     st.ents.push(P);
-    st.inv.gear.weapon = G.mkGear(st, 'weapon', 0, o.weapon);
-    st.inv.gear.armor = G.mkGear(st, 'armor', 0, 'robe');
+    st.inv.gear.weapon = G.mkGear(st, 'weapon', 0, o.weapon, 1);
+    st.inv.gear.armor = G.mkGear(st, 'armor', 0, 'robe', 1);
     o.skills.forEach(([core, socks], i) => {
       const t = G.mkTablet(st, core, 0);
-      t.sockets = socks.slice();
-      if (opts.perks && opts.perks.socket) t.sockets.push(null);
+      t.sockets = socks.slice(); t.slv = t.sockets.map(() => 1); t.sxp = t.sockets.map(() => 0);
+      if (opts.perks && opts.perks.socket) { t.sockets.push(null); t.slv.push(1); t.sxp.push(0); }
       st.inv.skills[i] = t;
     });
+    if (opts.perks && opts.perks.mats) { st.mats.ash = 10; st.mats.whet = 2; st.mats.aug = 2; st.mats.dust = 2; }
     G.recalc(st);
     P.hp = P.mhp;
-    st.undo = st.baseUndo + G.mod(st, 'undo');
+    st.undo = G.floorUndo(st);
     st.biome = G.chance(st, 0.5) ? 'crypt' : 'mire';
     G.discover('biomes', st.biome);
     G.genFloor(st);

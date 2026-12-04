@@ -4,10 +4,10 @@
   const UI = G.UI = { st: null, meta: null, aim: null, hover: null, hoverEnt: null, preview: null, pvKey: '', undo: [], auto: null, showMap: false, modal: null, mouse: { x: 0, y: 0 } };
   const $ = (s) => document.querySelector(s);
   const esc = G.esc;
-  const META_KEY = 'sigil_meta_v1', RUN_KEY = 'sigil_run_v2';
+  const META_KEY = 'sigil_meta_v1', RUN_KEY = 'sigil_run_v3';
 
   // ================================================================ meta
-  UI.defaultMeta = () => ({ settings: { master: 0.8, music: 0.55, sfx: 0.8, mute: false }, shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {} });
+  UI.defaultMeta = () => ({ settings: { master: 0.8, music: 0.55, sfx: 0.8, mute: false }, shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {}, tierMax: 0, tier: 0 });
   UI.loadMeta = function () {
     let m = null;
     try { m = JSON.parse(localStorage.getItem(META_KEY)); } catch (e) { m = null; }
@@ -82,30 +82,61 @@
   }
 
   // ================================================================ descriptions
+  const affLine = (a, cls) => `<div class="aff ${cls || ''}">${esc(G.AFFIXES[a.k].t(a.v))}${a.fix ? '' : `<span class="tier">${G.roman(a.t)}</span>`}</div>`;
+  UI.supRankHTML = function (sup, lvl) {
+    const st = UI.st, S = G.SUPPORTS[sup];
+    const L = st ? G.supLevel(st, lvl) : (lvl || 1), r = G.rankOf(L);
+    return `<div class="tt-stats">等級 ${lvl || 1}${L !== (lvl || 1) ? `（有效 ${L}）` : ''}・強度 <b>${G.roman(r)}</b>：${esc(S.rt(r))}${r < 5 ? `<span class="dim">　下一階（等級 ${r * 5 + 1}）：${esc(S.rt(r + 1))}</span>` : ''}</div>`;
+  };
+  UI.matHTML = function (k, n) {
+    const M = G.MATS[k];
+    return `<img class="tt-icon" src="${G.SPR.matIcon(k)}"><div class="tt-name" style="color:${M.color}">${esc(M.name)}${n != null ? ` ×${n}` : ''}</div><div class="tt-sub">通貨・${['常見', '常見', '少見', '稀有'][M.r]}</div><div class="tt-body">${esc(M.desc)}</div>`;
+  };
   UI.itemHTML = function (it, cmp) {
     const st = UI.st;
     if (!it) return '';
+    if (it.kind === 'mat') return UI.matHTML(it.mat, it.n);
     if (it.kind === 'support') {
       const s = G.SUPPORTS[it.sup];
-      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${s.color}">${esc(s.name)}符文</div><div class="tt-sub">支援符文${s.req ? '・限：' + G.REQ_NAMES[s.req] : '・適用所有技能'}</div><div class="tt-body">${esc(s.desc)}</div><div class="tt-hint">點擊後選擇要鑲嵌的技能石板</div>`;
+      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${s.color}">${esc(s.name)}符文</div><div class="tt-sub">支援符文${s.req ? '・限：' + G.REQ_NAMES[s.req] : '・適用所有技能'}</div><div class="tt-body">${esc(s.desc)}</div>${UI.supRankHTML(it.sup, it.lvl)}${xpBar(it)}<div class="tt-hint">點擊後選擇要鑲嵌的技能石板</div>`;
     }
     if (it.kind === 'tablet') {
-      const c = G.CORES[it.core], s = G.buildSkill(st, it);
-      const socks = it.sockets.map((sp) => sp ? `<span style="color:${G.SUPPORTS[sp].color}">◆ ${G.SUPPORTS[sp].name}</span>${G.supValid(sp, it.core) ? '' : ' <span class="bad">（此技能無效）</span>'}` : '<span class="dim">◇ 空插槽</span>').join('<br>');
-      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}技能石板・${c.target === 'dir' ? '方向' : c.target === 'tile' ? '指定格子' : '自身'}</div>` +
-        `<div class="tt-body">${esc(c.desc(s))}</div><div class="tt-stats">冷卻 ${s.cd} 回合${s.range && c.target !== 'self' ? `・射程 ${s.range}` : ''}${it.cdLeft ? `・<span class="warn">剩餘冷卻 ${it.cdLeft}</span>` : ''}</div><div class="tt-socks">${socks}</div>`;
+      const c = G.CORES[it.core], s = G.buildSkill(st, it), v = G.variantOf(it);
+      const E = G.coreLevel(st, it);
+      const socks = it.sockets.map((sp, i) => {
+        if (!sp) return '<span class="dim">◇ 空插槽</span>';
+        const r = G.rankOf(G.supLevel(st, it.slv && it.slv[i]));
+        return `<span style="color:${G.SUPPORTS[sp].color}">◆ ${G.SUPPORTS[sp].name} ${G.roman(r)}</span> <span class="dim">Lv${(it.slv && it.slv[i]) || 1}・${esc(G.SUPPORTS[sp].rt(r))}</span>${G.supValid(sp, it.core) ? '' : ' <span class="bad">（此技能無效）</span>'}`;
+      }).join('<br>');
+      const bonus = G.coreBonusText(E, c);
+      return `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(G.coreName(it))}石板</div><div class="tt-sub">${G.RARITY[it.rarity]}技能石板・${c.target === 'dir' ? '方向' : c.target === 'tile' ? '指定格子' : '自身'}・等級 <b>${it.lvl || 1}</b>${E !== (it.lvl || 1) ? `（有效 ${E}）` : ''}${it.corrupt ? '・<span class="bad">已腐化</span>' : ''}</div>` +
+        (v ? `<div class="tt-leg">異化【${esc(v.name)}】：${esc(v.desc)}</div>` : '') +
+        `<div class="tt-body">${esc(c.desc(s))}</div><div class="tt-stats">冷卻 ${s.cd} 回合${s.range && c.target !== 'self' ? `・射程 ${s.range}` : ''}${it.cdLeft ? `・<span class="warn">剩餘冷卻 ${it.cdLeft}</span>` : ''}${bonus ? `・<span class="good">等級加成：${bonus}</span>` : ''}</div>${xpBar(it, G.runeMax(it))}<div class="tt-socks">${socks}</div>`;
     }
     const L = it.leg ? G.LEGENDS[it.leg] : null;
     let base = '';
-    if (it.kind === 'weapon') base = (G.WEAPONS[it.base] || G.FIST).desc;
-    else if (it.kind === 'armor') base = `最大生命 +${G.ARMORS[it.base].hp}`;
-    let h = `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${G.RCOL[it.rarity]}">${esc(it.name)}</div><div class="tt-sub">${G.RARITY[it.rarity]}${G.SLOT_NAMES[it.kind]}${it.rarity >= 2 || it.leg ? '・' + G.baseName(it) : ''}</div>`;
+    if (it.kind === 'weapon') base = `基礎傷害 ${G.weaponDmg(it)}。${(G.WEAPONS[it.base] || G.FIST).desc}`;
+    else if (it.kind === 'armor') base = `最大生命 +${G.ARMORS[it.base].hp + Math.floor((it.ilvl || 1) / 4)}`;
+    const rc = G.RCOL[it.rarity];
+    let h = `<img class="tt-icon" src="${G.SPR.itemIcon(it)}"><div class="tt-name" style="color:${rc}">${esc(it.name)}${it.rank > 1 ? ` <span class="stars">${'★'.repeat(it.rank)}</span>` : ''}</div><div class="tt-sub">${G.RARITY[it.rarity]}${G.SLOT_NAMES[it.kind]}・${esc(G.baseName(it))}・物品等級 <b>${it.ilvl || 1}</b>${it.corrupt ? '・<span class="bad">已腐化</span>' : ''}</div>`;
     if (base) h += `<div class="tt-base">${esc(base)}</div>`;
+    if (it.imp && it.imp.length) h += `<div class="tt-imp">${it.imp.map((a) => affLine(a, 'imp')).join('')}</div>`;
     if (L) h += `<div class="tt-leg">${esc(L.desc)}</div>`;
-    if (it.affixes.length) h += '<div class="tt-aff">' + it.affixes.map((a) => '・' + esc(G.AFFIXES[a.k].t(a.v))).join('<br>') + '</div>';
+    if (it.affixes.length) h += '<div class="tt-aff">' + it.affixes.map((a) => affLine(a)).join('') + '</div>';
+    if (it.cmods && it.cmods.length) h += '<div class="tt-cor">' + it.cmods.map((a) => `<div class="aff">${esc(G.modText(a.k, a.v))}</div>`).join('') + '</div>';
+    if (it.ins) h += `<div class="tt-ins"><span class="dim">銘刻：</span>${esc(G.AFFIXES[it.ins.k].t(it.ins.v))}</div>`;
+    h += `<div class="tt-meta dim">詞綴 ${it.affixes.length}/${G.maxAffix(it)}・可擲最高階 ${G.roman(G.affixTier(it.ilvl || 1))}</div>`;
+    if (L && L.lore) h += `<div class="tt-lore">${esc(L.lore)}</div>`;
     if (cmp) h += `<div class="tt-cmp"><div class="tt-sub">目前裝備：</div>${UI.itemHTML(cmp)}</div>`;
     return h;
   };
+  function xpBar(it, max) {
+    const L = it.lvl || 1;
+    if (L >= (max || G.RUNE_MAX)) return '<div class="xpbar max"><i style="width:100%"></i><span>最高等級</span></div>';
+    const need = G.xpNeed(L);
+    return `<div class="xpbar"><i style="width:${Math.min(100, (it.xp || 0) / need * 100)}%"></i><span>經驗 ${it.xp || 0}/${need}</span></div>`;
+  }
+  UI.xpBar = xpBar;
   UI.entHTML = function (e) {
     const st = UI.st, d = G.edef(e);
     if (e.kind === 'player') {
@@ -157,25 +188,29 @@
     for (const k in m) {
       if (k.indexOf('leg_') === 0 || !m[k]) continue;
       const f = G.AFFIXES[k] ? G.AFFIXES[k].t : G.EXTRA_MODS[k];
+      if (m[k] < 0 && G.AFFIXES[k]) { rows.push(`・<span class="bad">${esc(G.AFFIXES[k].t(m[k]).replace('+-', '-'))}</span>`); continue; }
       if (!f) continue;
       const capped = G.CAPS[k] != null && (raw[k] || 0) >= G.CAPS[k];
       rows.push(`・${esc(f(m[k]))}${capped ? ` <span class="warn">（已達上限${(raw[k] || 0) > G.CAPS[k] ? '，溢出 ' + ((raw[k] || 0) - G.CAPS[k]) : ''}）</span>` : ''}`);
     }
     const legs = Object.keys(m).filter((k) => k.indexOf('leg_') === 0).map((k) => `<div class="tt-leg"><b>${G.LEGENDS[k.slice(4)].name}</b>：${esc(G.LEGENDS[k.slice(4)].desc)}</div>`);
-    return `<div class="tt-name">目前的效果</div><div class="tt-sub">來自裝備與祝福的總和。每種效果都有上限——成長來自組合，而不是堆疊數值。</div>${rows.length ? '<div class="tt-aff">' + rows.join('<br>') + '</div>' : '<div class="dim">尚無</div>'}${legs.join('')}`;
+    return `<div class="tt-name">目前的效果</div><div class="tt-sub">來自裝備（含固有、銘刻、腐化詞綴）與祝福的總和。規則類效果有上限；數值類效果隨詞綴階級成長。</div>${rows.length ? '<div class="tt-aff">' + rows.join('<br>') + '</div>' : '<div class="dim">尚無</div>'}${legs.join('')}`;
   };
   UI.tipFor = function (key) {
     const st = UI.st;
     const [k, a, b] = key.split(':');
     if (k === 'skill') { const t = st.inv.skills[+a]; return t ? UI.itemHTML(t) + '<div class="tt-hint">左鍵：施放・右鍵：卸下到背包</div>' : '<div class="dim">空的技能槽。從背包放入技能石板。</div>'; }
-    if (k === 'sock') { const t = st.inv.skills[+a]; const s = t && t.sockets[+b]; return s ? `<div class="tt-name" style="color:${G.SUPPORTS[s].color}">${G.SUPPORTS[s].name}</div><div class="tt-body">${esc(G.SUPPORTS[s].desc)}</div>${G.supValid(s, t.core) ? '' : '<div class="bad">此技能無法使用這個支援符文</div>'}<div class="tt-hint">點擊取下到背包</div>` : '<div class="dim">空插槽：從背包點擊支援符文來鑲嵌。</div>'; }
+    if (k === 'sock') { const t = st.inv.skills[+a]; const s = t && t.sockets[+b]; return s ? `<div class="tt-name" style="color:${G.SUPPORTS[s].color}">${G.SUPPORTS[s].name}符文</div><div class="tt-body">${esc(G.SUPPORTS[s].desc)}</div>${UI.supRankHTML(s, t.slv && t.slv[+b])}${UI.xpBar({ lvl: (t.slv && t.slv[+b]) || 1, xp: (t.sxp && t.sxp[+b]) || 0 })}${G.supValid(s, t.core) ? '' : '<div class="bad">此技能無法使用這個支援符文</div>'}<div class="tt-hint">點擊取下到背包</div>` : '<div class="dim">空插槽：從背包點擊支援符文來鑲嵌。</div>'; }
+    if (k === 'mat') return UI.matHTML(a, st.mats[a] || 0);
+    if (k === 'ins') { const ins = st.inscr[+a]; return ins ? `<div class="tt-name" style="color:#80c0ff">銘文</div><div class="tt-body">${esc(G.AFFIXES[ins.k].t(ins.v))}${ins.fix ? '' : `（${G.roman(ins.t)} 階）`}</div><div class="dim">用銘刻墨刻到任何裝備的銘刻欄位，無視部位限制。</div>` : ''; }
     if (k === 'gear') { const it = st.inv.gear[a]; return it ? UI.itemHTML(it) + '<div class="tt-hint">點擊卸下</div>' : `<div class="dim">${G.SLOT_NAMES[a]}：空</div>`; }
     if (k === 'bag') {
       const it = st.inv.bag[+a]; if (!it) return '';
       let cmp = null;
       if (it.kind === 'ring') cmp = st.inv.gear.ring1;
       else if (G.GEAR_SLOTS.indexOf(it.kind) >= 0) cmp = st.inv.gear[it.kind];
-      return UI.itemHTML(it, cmp) + `<div class="tt-hint">點擊查看選項・分解可得 ${G.salvageValue(it)} 金</div>`;
+      else if (it.kind === 'tablet') cmp = null;
+      return UI.itemHTML(it, cmp) + `<div class="tt-hint">點擊查看選項・分解可得 ${esc(G.yieldText(st, it))}</div>`;
     }
     if (k === 'boon') { const B = G.BOONS[a]; return `<div class="tt-name" style="color:#9ae4ff">${B.name}</div><div class="tt-body">${esc(B.desc)}</div>`; }
     if (k === 'mut') { const M = G.MUTATORS[a]; return `<div class="tt-name" style="color:#ff8080">${M.name}</div><div class="tt-body">${esc(M.desc)}</div>`; }
@@ -190,17 +225,17 @@
   UI.renderSide = function () {
     const st = UI.st; if (!st) return;
     const P = G.P(st);
-    const need = Math.max(2, 4 - G.mod(st, 'flaskKills'));
+    const need = G.flaskNeed(st);
     const pct = Math.max(0, P.hp / P.mhp * 100);
     void pct;
     let h = `<div class="sec top"><div class="toprow">
       <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas class="orbcv" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
       <div class="topinfo">
       <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><button class="iconbtn" data-act="settings" title="音效設定">♪</button></div>
-      <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span></div>
+      <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span>${st.tier ? `・<span class="tierc">階級 ${G.roman(st.tier)}</span>` : ''}</div>
       <div class="chips">
         <span class="chip blk" data-tip="txt:${encodeURIComponent('格擋：在敵人行動時抵擋傷害，你的下回合開始時歸零。')}">格擋 ${P.block}</span>
-        <span class="chip flask" data-tip="txt:${encodeURIComponent(`血瓶（F）：回復 ${6 + G.mod(st, 'flaskHeal')} 生命並熄滅燃燒。每擊殺 ${need} 名敵人充能一次。`)}">血瓶 ${st.flask.charges}/${st.flask.max} <small>${st.flask.prog}/${need}</small></span>
+        <span class="chip flask" data-tip="txt:${encodeURIComponent(`血瓶（F）：回復 ${G.flaskHeal(st)} 生命（最大生命的 35%）並清除燃燒、劇毒與流血。每擊殺 ${need} 名敵人充能一次。`)}">血瓶 ${st.flask.charges}/${st.flask.max} <small>${st.flask.prog}/${need}</small></span>
         <span class="chip undo" data-tip="txt:${encodeURIComponent('回溯（R）：倒轉回上一回合。每層有限次數。')}">回溯 ${st.undo}</span>
         <span class="chip gold">金幣 ${st.gold}</span>
         <span class="chip fx" data-tip="effects">效果</span>
@@ -213,24 +248,29 @@
       const aim = UI.aim && UI.aim.slot === i;
       const cc = G.canCast(st, i);
       h += `<div class="skill ${cc.ok ? 'ready' : 'cd'} ${aim ? 'aim' : ''}" data-act="skill" data-i="${i}" data-tip="skill:${i}">
-        <span class="key">${i + 1}</span><img class="sicon" src="${G.SPR.coreIcon(t.core, t.rarity)}"><span class="nm" style="color:${G.RCOL[t.rarity]}">${esc(c.name)}</span>
-        <span class="socks">${t.sockets.map((s, j) => `<span class="sock ${s ? '' : 'empty'} ${s && !G.supValid(s, t.core) ? 'bad' : ''}" ${s ? `style="background:${G.SUPPORTS[s].color}"` : ''} data-act="sock" data-i="${i}" data-j="${j}" data-tip="sock:${i}:${j}">${s ? esc(G.SUPPORTS[s].name[0]) : ''}</span>`).join('')}</span>
+        <span class="key">${i + 1}</span><img class="sicon" src="${G.SPR.coreIcon(t.core, t.rarity)}"><span class="nm" style="color:${G.RCOL[t.rarity]}">${esc(G.coreName(t))}<small class="lv">${t.lvl || 1}</small></span>
+        <span class="socks">${t.sockets.map((s, j) => `<span class="sock ${s ? '' : 'empty'} ${s && !G.supValid(s, t.core) ? 'bad' : ''}" ${s ? `style="background:${G.SUPPORTS[s].color}"` : ''} data-act="sock" data-i="${i}" data-j="${j}" data-tip="sock:${i}:${j}">${s ? esc(G.SUPPORTS[s].name[0]) : ''}${s ? `<sup>${G.roman(G.rankOf(G.supLevel(st, t.slv && t.slv[j])))}</sup>` : ''}</span>`).join('')}</span>
         <span class="cdv">${t.cdLeft ? t.cdLeft : '✓'}</span></div>`;
     });
     h += '</div><div class="sec"><h4>裝備</h4><div class="gear">';
     for (const s of G.GEAR_SLOTS) {
       const it = st.inv.gear[s];
-      h += `<div class="slot ${it ? '' : 'empty'}" data-act="gear" data-s="${s}" data-tip="gear:${s}" ${it ? `style="border-color:${G.RCOL[it.rarity]}"` : ''}>${it ? `<img class="gicon" src="${G.SPR.itemIcon(it)}">` : ''}<small>${G.SLOT_NAMES[s]}</small><span style="color:${it ? G.RCOL[it.rarity] : '#555'}">${it ? esc(it.name) : '—'}</span></div>`;
+      h += `<div class="slot ${it ? '' : 'empty'} ${it && it.corrupt ? 'cor' : ''}" data-act="gear" data-s="${s}" data-tip="gear:${s}" ${it ? `style="border-color:${G.RCOL[it.rarity]}"` : ''}>${it ? `<img class="gicon" src="${G.SPR.itemIcon(it)}">` : ''}<small>${G.SLOT_NAMES[s]}${it ? `<i>${it.ilvl || 1}</i>` : ''}</small><span style="color:${it ? G.RCOL[it.rarity] : '#555'}">${it ? esc(it.name) : '—'}</span></div>`;
     }
     h += '</div></div>';
     const used = st.inv.bag.filter(Boolean).length;
-    h += `<div class="sec"><h4>背包 <small>${used}/12</small></h4><div class="bag">`;
+    h += `<div class="sec"><h4>背包 <small>${used}/${st.inv.bag.length}</small></h4><div class="bag">`;
     st.inv.bag.forEach((it, i) => {
       if (!it) { h += '<div class="cell empty"></div>'; return; }
       const c = G.itemColor(it);
-      h += `<div class="cell r${it.rarity}" data-act="bag" data-i="${i}" data-tip="bag:${i}" style="border-color:${c}"><img class="ic" src="${G.SPR.itemIcon(it)}"></div>`;
+      const badge = it.kind === 'tablet' || it.kind === 'support' ? (it.lvl || 1) : (it.ilvl || '');
+      h += `<div class="cell r${it.rarity} ${it.corrupt ? 'cor' : ''}" data-act="bag" data-i="${i}" data-tip="bag:${i}" style="border-color:${c}"><img class="ic" src="${G.SPR.itemIcon(it)}"><b class="badge">${badge}</b></div>`;
     });
     h += '</div></div>';
+    const mats = G.MAT_ORDER.filter((k) => st.mats[k]);
+    h += `<div class="sec"><h4>通貨 <button class="iconbtn wsbtn" data-act="craft">⚒ 工坊</button></h4><div class="mats">${mats.length ? mats.map((k) => `<span class="matc" data-tip="mat:${k}"><img src="${G.SPR.matIcon(k)}"><b>${st.mats[k]}</b></span>`).join('') : '<span class="dim">擊殺敵人、打開寶箱、分解物品來收集通貨。</span>'}</div>`;
+    if (st.inscr.length) h += `<div class="inscr">${st.inscr.map((x, i) => `<span class="insc" data-tip="ins:${i}">銘・${esc(G.AFFIXES[x.k].adj)}</span>`).join('')}</div>`;
+    h += '</div>';
     if (st.boons.length) h += `<div class="sec"><h4>祝福</h4><div class="boons">${st.boons.map((b) => `<span class="boon" data-tip="boon:${b}">${G.BOONS[b].name}</span>`).join('')}</div></div>`;
     h += '<div class="sec log" id="log">' + st.log.slice(-40).map((l) => `<div class="l lc-${l.c}">${esc(l.m)}</div>`).join('') + '</div>';
     if (UI.mobile) h = `<div class="sheet-head" data-act="closesheet"><span>背包與裝備</span><b>✕</b></div>` + h;
@@ -249,6 +289,7 @@
     if (st.reward && G.REWARDS[st.reward]) h += `<span class="hrew" data-tip="rew:${st.reward}">${G.REWARDS[st.reward].name}</span>`;
     for (const m of st.mutators) h += `<span class="hmut" data-tip="mut:${m}">${G.MUTATORS[m].name}</span>`;
     if (awake) h += `<span class="hen">交戰中・${awake}</span>`;
+    if (st.enrageAt && G.isBossDepth(st.depth) && st.ents.some((e) => e.kind === 'enemy' && G.edef(e).boss && !e.dead)) h += st.turn >= st.enrageAt ? '<span class="hen">首領狂暴中</span>' : `<span class="hmut" data-tip="txt:${encodeURIComponent('時間拖得越久，首領越危險：倒數結束後，它的傷害每 4 回合提高一次。')}">狂暴倒數 ${st.enrageAt - st.turn}</span>`;
     $('#hud').innerHTML = h;
     const ab = $('#aimbar');
     if (UI.aim) {
@@ -256,7 +297,7 @@
       ab.innerHTML = `<b>【${esc(c.name)}】</b> ${c.target === 'dir' ? '滑鼠指向或按方向鍵選擇方向' : c.target === 'tile' ? '滑鼠指向或方向鍵移動游標選擇目標' : '確認施放'}，<b>點擊 / Enter</b> 施放，<b>Esc / 右鍵</b> 取消`;
       ab.style.display = 'block';
     } else {
-      ab.innerHTML = '移動 WASD/方向鍵（QEZC 斜向）・撞擊敵人＝攻擊・空白鍵 等待・1–4 技能・F 血瓶・R 回溯・X 自動探索・M 地圖・? 說明';
+      ab.innerHTML = '移動 WASD/方向鍵（QEZC 斜向）・撞擊敵人＝攻擊・空白鍵 等待・1–4 技能・F 血瓶・R 回溯・X 自動探索・I 工坊・M 地圖・? 說明';
       ab.style.display = 'block';
     }
   };
@@ -295,6 +336,8 @@
     const P = G.P(st);
     if (P.hp * 2 < P.mhp) UI.hint('lowhp', '<b>生命偏低</b>：按 <b>F</b> 喝血瓶（擊殺敵人會重新充能），或按 <b>R</b> 回溯上一回合重新思考。');
     if (res && res.used && st.onStairs) UI.hint('stairs', '<b>下行階梯</b>：每條道路帶有不同的獎勵與變異。變異越多越危險，但戰利品越好。');
+    if (Object.keys(st.mats).some((k) => st.mats[k] > 0)) UI.hint('mats', '<b>通貨</b>：深淵裡的每一件戰利品都有用。用通貨在<b>工坊</b>（背包裡的 ⚒ 按鈕、物品選單，或按 <b>I</b>）淬鍊、磨礪、銘刻、融合你的裝備，讓舊裝備跟著你一路變強。');
+    if (st.inv.skills.some((t) => t && (t.lvl || 1) >= 3)) UI.hint('runelv', '<b>符文等級</b>：裝備中的核心與支援符文會隨擊殺升級。核心每 3 級傷害 +1、10 級冷卻 -1；支援符文每 5 級提升一階強度。重複的符文可以在工坊「吞噬」。');
     if (st.inv.bag.some((it) => it && it.kind === 'support')) UI.hint('support', '<b>支援符文</b>：點擊背包中的符文，把它鑲嵌到技能石板的插槽裡。同一顆符文在不同技能上效果完全不同。');
     UI.music();
     UI.saveRun();
@@ -559,49 +602,6 @@
       if (act === 'boon') { G.takeBoon(UI.st, o, o.choices[+el.dataset.i]); UI.closeModal(); UI.saveRun(); UI.renderSide(); }
     }, { wide: true });
   };
-  UI.openMerchant = function (o) {
-    const st = UI.st;
-    const render = () => {
-      let h = `<h2>流浪商人</h2><p class="sub">「深淵裡什麼都能買到……只要你付得起。」　你有 <b class="gold">${st.gold}</b> 金幣・背包空位 ${st.inv.bag.filter((x) => !x).length}</p><div class="shop">`;
-      o.stock.forEach((s, i) => {
-        h += `<div class="sitem ${s.sold ? 'sold' : ''}" data-tip="stock:${o.id}:${i}"><span style="color:${G.itemColor(s.item)}">${esc(s.item.name)}</span><small>${G.SLOT_NAMES[s.item.kind]}</small><button data-act="buy" data-i="${i}" ${s.sold || st.gold < s.price || G.bagFree(st) < 0 ? 'disabled' : ''}>${s.sold ? '已售出' : s.price + ' 金'}</button></div>`;
-      });
-      h += '</div><h3>服務</h3><div class="shop">';
-      const svc = UI.services(o);
-      svc.forEach((s, i) => { h += `<div class="sitem"><span>${esc(s.t)}</span><button data-act="svc" data-i="${i}" ${st.gold < s.p || s.ok === false ? 'disabled' : ''}>${s.p} 金</button></div>`; });
-      h += '</div><p class="dim">提示：在背包點擊物品可以「分解」換取金幣。</p><div class="btns"><button data-act="close">離開</button></div>';
-      return h;
-    };
-    const handler = (act, el) => {
-      if (act === 'buy') {
-        const s = o.stock[+el.dataset.i];
-        const fi = G.bagFree(st);
-        if (s.sold || st.gold < s.price || fi < 0) return;
-        st.gold -= s.price; s.sold = true; st.inv.bag[fi] = s.item; G.discoverItem(s.item);
-        G.log(st, `購買了 ${s.item.name}`, 'r' + s.item.rarity);
-      } else if (act === 'svc') {
-        const s = UI.services(o)[+el.dataset.i];
-        if (st.gold < s.p || s.ok === false) return;
-        st.gold -= s.p; s.run();
-      } else return;
-      UI.saveRun(); UI.renderSide();
-      UI.openModal(render(), handler, { wide: true });
-    };
-    UI.openModal(render(), handler, { wide: true });
-  };
-  UI.services = function (o) {
-    const st = UI.st, P = G.P(st);
-    o.svc = o.svc || {};
-    const out = [
-      { t: '補充一瓶血瓶', p: 20 + st.depth * 2, ok: st.flask.charges < st.flask.max, run: () => { st.flask.charges++; } },
-      { t: '治療（回復 10 生命）', p: 18 + st.depth * 2, ok: P.hp < P.mhp, run: () => { G.heal(st, P, 10); } },
-      { t: '購買回溯沙（本層回溯 +1）', p: 30, ok: st.mutators.indexOf('cursed') < 0, run: () => { st.undo++; } },
-    ];
-    st.inv.skills.forEach((t, i) => {
-      if (t && t.sockets.length < 3) out.push({ t: `為【${G.CORES[t.core].name}】增加一個插槽`, p: 45 + t.sockets.length * 25, ok: !o.svc['sock' + t.uid], run: () => { t.sockets.push(null); o.svc['sock' + t.uid] = 1; } });
-    });
-    return out;
-  };
   UI.openEvent = function (o) {
     const st = UI.st, ev = G.EVENTS[o.event];
     const choices = ev.choices(st);
@@ -619,7 +619,9 @@
   UI.openVictory = function () {
     const st = UI.st;
     G.A.play('victory');
-    UI.openModal(`<h2 class="gold">深淵之眼閉上了</h2><p class="story">你擊敗了第十層的守門者。<br>傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br><br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？</p>
+    let unl = '';
+    if (!st.daily && (st.tier || 0) >= (UI.meta.tierMax || 0)) { UI.meta.tierMax = (st.tier || 0) + 1; UI.saveMeta(); unl = `<br><br><b class="gold">解鎖了深淵階級 ${G.roman(UI.meta.tierMax)}。</b>更深的黑暗，更好的戰利品。`; }
+    UI.openModal(`<h2 class="gold">深淵之眼閉上了</h2><p class="story">你擊敗了第十層的守門者。<br>傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br><br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？${unl}</p>
       <div class="btns"><button data-act="cont" class="primary">繼續深入無盡深淵</button><button data-act="retire">凱旋而歸（結束冒險，額外 +40 記憶碎片）</button></div>`, (act) => {
       if (act === 'cont') { UI.closeModal(); UI.meta.wins++; UI.saveMeta(); }
       if (act === 'retire') { UI.meta.wins++; st.retired = true; st.over = true; UI.closeModal(); UI.onDeath(); }
@@ -632,14 +634,16 @@
     UI.stopAuto();
     let gain = st.depth * 2 + st.stats.bosses * 10 + Math.floor(st.stats.kills / 8) + Math.max(0, st.depth - 10) * 2;
     if (st.retired) gain += 40;
+    gain = Math.round(gain * (1 + 0.5 * (st.tier || 0)));
     UI.meta.shards += gain; UI.meta.runs++;
     if (st.depth > (UI.meta.best.depth || 0)) UI.meta.best.depth = st.depth;
     if (st.daily) { const d = UI.meta.daily[st.daily] || 0; UI.meta.daily[st.daily] = Math.max(d, st.depth); }
     UI.saveMeta(); UI.clearRun();
     const combos = Object.keys(st.stats.combos).map((k) => `${G.COMBOS[k].name}×${st.stats.combos[k]}`).join('　') || '無';
-    UI.openModal(`<h2 class="${st.retired ? 'gold' : 'bad'}">${st.retired ? '凱旋而歸' : '你倒在了深淵之中'}</h2>
+    const QUOTES = ['深淵不會記得你的名字。', '黑暗吞下了最後一絲火光。', '你的骨頭，將成為下一個人的路標。', '低語聲停了。這一次，是為了你。', '刻印碎裂了，但深淵仍在呼吸。'];
+    UI.openModal(`<h2 class="${st.retired ? 'gold' : 'bad'}">${st.retired ? '凱旋而歸' : '你倒在了深淵之中'}</h2>${st.retired ? '' : `<p class="story quote">「${QUOTES[st.seed % QUOTES.length]}」</p>`}
       <div class="summary">
-        <div><span>到達深度</span><b>${st.depth}</b></div><div><span>擊殺</span><b>${st.stats.kills}</b></div>
+        <div><span>到達深度</span><b>${st.depth}</b></div><div><span>擊殺</span><b>${st.stats.kills}</b></div><div><span>深淵階級</span><b>${st.tier ? G.roman(st.tier) : '標準'}</b></div>
         <div><span>擊敗首領</span><b>${st.stats.bosses}</b></div><div><span>經過回合</span><b>${st.stats.turns}</b></div>
       </div><p class="dim">觸發的連鎖反應：${esc(combos)}</p>
       <p class="gain">獲得 <b>${gain}</b> 記憶碎片（本次冒險中的新發現另外獲得 ${st.stats.found || 0}）</p>
@@ -668,25 +672,28 @@
     if (src === 'bag') {
       const it = st.inv.bag[idx]; if (!it) return;
       if (it.kind === 'ring') { opts.push(['裝備到戒指（左）', () => G.equipGear(st, idx, 'ring1')]); opts.push(['裝備到戒指（右）', () => G.equipGear(st, idx, 'ring2')]); }
-      else if (G.GEAR_SLOTS.indexOf(it.kind) >= 0) opts.push(['裝備', () => G.equipGear(st, idx)]);
+      else if (G.isGear(it)) opts.push(['裝備', () => G.equipGear(st, idx)]);
       else if (it.kind === 'tablet') {
-        for (let i = 0; i < 4; i++) { const cur = st.inv.skills[i]; opts.push([`放入技能槽 ${i + 1}${cur ? `（替換 ${G.CORES[cur.core].name}）` : ''}`, () => G.equipTablet(st, idx, i)]); }
+        for (let i = 0; i < 4; i++) { const cur = st.inv.skills[i]; opts.push([`放入技能槽 ${i + 1}${cur ? `（替換 ${G.coreName(cur)}）` : ''}`, () => G.equipTablet(st, idx, i)]); }
       } else if (it.kind === 'support') {
         st.inv.skills.forEach((t, i) => {
           if (!t) return;
           t.sockets.forEach((s, j) => {
             const ok = G.supValid(it.sup, t.core);
-            opts.push([`鑲嵌到 ${i + 1}【${G.CORES[t.core].name}】插槽 ${j + 1}${s ? `（替換 ${G.SUPPORTS[s].name}）` : ''}${ok ? '' : ' ⚠無效'}`, () => G.socketGem(st, idx, { skill: i }, j), ok ? '' : 'warnopt']);
+            opts.push([`鑲嵌到 ${i + 1}【${G.coreName(t)}】插槽 ${j + 1}${s ? `（替換 ${G.SUPPORTS[s].name}）` : ''}${ok ? '' : ' ⚠無效'}`, () => G.socketGem(st, idx, { skill: i }, j), ok ? '' : 'warnopt']);
           });
         });
         if (!opts.length) opts.push(['（沒有已裝備的技能石板可以鑲嵌）', null]);
       }
-      opts.push([`分解（+${G.salvageValue(it) + (it.sockets ? it.sockets.filter(Boolean).length * 7 : 0)} 金）`, () => { const v = G.salvage(st, idx); G.log(st, `分解了 ${it.name}，獲得 ${v} 金幣。`); return true; }, 'danger']);
+      if (G.craftFor(it).length) opts.push(['⚒ 工坊（打造）', () => { setTimeout(() => UI.openCraft({ src: 'bag', i: idx }), 0); return false; }, 'craftopt']);
+      opts.push([`分解 → ${G.yieldText(st, it)}`, () => { const got = G.salvage(st, idx); G.log(st, `分解了 ${it.kind === 'tablet' ? G.coreName(it) : it.name}：${Object.keys(got).map((k) => k === 'gold' ? got[k] + ' 金' : G.MATS[k].name + '×' + got[k]).join('、')}`, 'craft'); G.A.play('salvage'); return true; }, 'danger']);
     } else if (src === 'gear') {
       const it = st.inv.gear[idx]; if (!it) return;
+      opts.push(['⚒ 工坊（打造）', () => { setTimeout(() => UI.openCraft({ src: 'gear', i: idx }), 0); return false; }, 'craftopt']);
       opts.push(['卸下到背包', () => G.unequipGear(st, idx)]);
     } else if (src === 'skill') {
       const it = st.inv.skills[idx]; if (!it) return;
+      opts.push(['⚒ 工坊（打造）', () => { setTimeout(() => UI.openCraft({ src: 'skill', i: idx }), 0); return false; }, 'craftopt']);
       opts.push(['卸下到背包', () => G.unequipTablet(st, idx)]);
     } else if (src === 'sock') {
       const [si, sj] = String(idx).split(':').map(Number);
@@ -754,7 +761,12 @@
       UI.startRun(o, seed, ds);
       return;
     }
-    let h = '<div class="panel-screen"><h2>選擇你的起源</h2><div class="cards">';
+    const m = UI.meta;
+    m.tier = Math.min(m.tier || 0, m.tierMax || 0);
+    let h = '<div class="panel-screen"><h2>選擇你的起源</h2>';
+    h += `<div class="tiers"><div class="tlabel">深淵階級</div>`;
+    for (let t = 0; t <= (m.tierMax || 0) + 1; t++) h += `<button data-s="tier" data-t="${t}" class="${t === m.tier ? 'on' : ''}" ${t > (m.tierMax || 0) ? 'disabled' : ''}>${t === 0 ? '標準' : G.roman(t)}</button>`;
+    h += `<div class="tdesc">${esc(G.TIER_INFO(m.tier))}${(m.tierMax || 0) < 20 ? `<span class="dim">　在階級 ${G.roman(m.tierMax || 0) || '標準'} 擊敗第 10 層首領，解鎖下一階。</span>` : ''}</div></div><div class="cards">`;
     for (const k in G.ORIGINS) {
       const o = G.ORIGINS[k], ok = UI.originOk(k);
       const u = G.UNLOCKS.find((x) => x.key === k && x.kind === 'origins');
@@ -768,7 +780,7 @@
   };
   UI.startRun = function (origin, seed, daily) {
     const pool = daily ? { cores: Object.keys(G.CORES), supports: Object.keys(G.SUPPORTS), legends: Object.keys(G.LEGENDS) } : UI.pool();
-    UI.st = G.newRun(origin, seed >>> 0, { pool, perks: daily ? {} : UI.perks(), daily: daily || null });
+    UI.st = G.newRun(origin, seed >>> 0, { pool, perks: daily ? {} : UI.perks(), daily: daily || null, tier: daily ? 1 : Math.min(UI.meta.tier || 0, UI.meta.tierMax || 0) });
     UI.undo = []; UI.aim = null; UI.preview = null;
     G.FX.length = 0;
     for (const t of UI.st.inv.skills) if (t) { UI.meta.codex.cores[t.core] = 1; for (const sp of t.sockets) if (sp) UI.meta.codex.supports[sp] = 1; }
@@ -827,6 +839,13 @@
   };
   UI.helpHTML = function () {
     return `<h2>遊戲說明</h2><div class="help">
+      <h3>成長：深淵沒有盡頭，你也沒有</h3>
+      <p>・<b>物品等級與詞綴階級</b>：每件裝備都有物品等級（掉落的深度）。物品等級決定底材屬性、固有詞綴，以及能擲出的詞綴階級（I、II、III……）。越深的裝備階級越高。</p>
+      <p>・<b>通貨與工坊</b>：分解任何物品都會得到通貨。<b>淬鍊</b>（灰燼）提高物品等級；<b>磨石</b>提升一條詞綴一階；<b>增幅、剝離、混沌、崇高</b>控制詞綴；<b>升階石</b>一次 +5 物品等級並全詞綴升階——你最愛的舊裝備，可以一路帶到更深的地方。</p>
+      <p>・<b>銘刻</b>：用萃取針把一條詞綴從裝備上「拔」下來封存成銘文，再用銘刻墨刻到任何裝備的銘刻欄位——無視部位限制。</p>
+      <p>・<b>熔合</b>：兩件同部位的裝備融合成一件，自選保留的詞綴；同名傳奇融合會升星。<b>腐化</b>是最後的賭注。</p>
+      <p>・<b>符文等級</b>：裝備中的核心與支援符文隨擊殺成長（最高 20，腐化可突破）。支援符文每 5 級提升一階強度；重複的符文可以吞噬。<b>異化稜鏡</b>把核心符文變成它的變體形態。</p>
+      <p>・<b>深淵階級</b>：擊敗第 10 層首領解鎖下一個階級——更強的敵人、更少的回溯、更好的戰利品，沒有上限。</p>
       <h3>核心規則</h3>
       <p>這是<b>回合制</b>遊戲：你行動一次，所有敵人才行動一次。不需要任何反應速度。</p>
       <p>敵人會<b>提前一回合宣告攻擊</b>：紅色格子就是它下回合要打的地方。攻擊會跟著敵人移動——把它推開，攻擊方向也跟著改變，甚至可以讓它打到自己的同伴。</p>
@@ -894,6 +913,7 @@
       case 'f': UI.doAct({ t: 'flask' }); break;
       case 'r': case 'backspace': UI.doUndo(); e.preventDefault(); break;
       case 'x': UI.startExplore(); break;
+      case 'i': UI.openCraft(null); break;
       case 'm': UI.showMap = !UI.showMap; break;
       case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
@@ -1057,6 +1077,7 @@
       const el = e.target.closest('[data-act]'); if (!el || !UI.st || UI.modal) return;
       const act = el.dataset.act;
       if (act === 'settings') { UI.openSettings(); return; }
+      if (act === 'craft') { UI.openCraft(null); return; }
       if (act === 'closesheet') { UI.closeSheet(); return; }
       if (UI.mobile && (act === 'skill' || act === 'sock')) {
         e.stopPropagation();
@@ -1090,6 +1111,7 @@
       else if (s === 'new') UI.showOrigins(false);
       else if (s === 'daily') UI.showOrigins(true);
       else if (s === 'origin') UI.startRun(el.dataset.o, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+      else if (s === 'tier') { UI.meta.tier = +el.dataset.t; UI.saveMeta(); UI.showOrigins(false); }
       else if (s === 'sanctum') UI.showSanctum();
       else if (s === 'codex') UI.showCodex();
       else if (s === 'ctab') UI.showCodex(el.dataset.t);

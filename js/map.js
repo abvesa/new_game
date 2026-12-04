@@ -120,15 +120,17 @@
   const maxTier = (depth) => Math.min(4, depth);
   G.rollElites = function (R, st, type) {
     const d = G.ENEMIES[type] || G.BOSSES[type];
-    let n = st.depth >= 14 ? 3 : st.depth >= 7 ? 2 : 1;
+    let n = (st.depth >= 14 ? 3 : st.depth >= 7 ? 2 : 1) + Math.floor((st.tier || 0) / 2);
     if (st.mutators.indexOf('arcane') >= 0) n++;
     let pool = Object.keys(G.ELITES);
     if (d.stationary) pool = pool.filter((a) => a !== 'swift' && a !== 'heavy' && a !== 'blinker' && a !== 'magnetic');
     if (d.fireImmune) pool = pool.filter((a) => a !== 'fireproof');
     if (d.frostImmune) pool = pool.filter((a) => a !== 'frostproof');
     if (d.dmg === 0) pool = pool.filter((a) => a !== 'enraged' && a !== 'leeching');
-    if (d.bomber) pool = pool.filter((a) => a !== 'vengeful' && a !== 'regen' && a !== 'splitter');
-    if (d.boss) pool = pool.filter((a) => a !== 'splitter' && a !== 'heavy' && a !== 'blinker' && a !== 'unstoppable');
+    if (d.stationary) pool = pool.filter((a) => a !== 'teleporter');
+    if (d.bomber) pool = pool.filter((a) => a !== 'vengeful' && a !== 'regen' && a !== 'splitter' && a !== 'deathless');
+    if (d.boss) pool = pool.filter((a) => a !== 'splitter' && a !== 'heavy' && a !== 'blinker' && a !== 'unstoppable' && a !== 'deathless' && a !== 'teleporter' && a !== 'frenzied');
+    if (st.depth < 4) pool = pool.filter((a) => ['bombardier', 'desecrator', 'necromantic', 'cursing', 'deathless', 'teleporter', 'armored'].indexOf(a) < 0);
     return G.shuffle(R, pool).slice(0, n);
   };
   function enemyPool(st) {
@@ -137,7 +139,7 @@
     if (!list.length) list = [['ghoul', 1]];
     return list;
   }
-  function spawnPack(st, R, room, budget, eliteChance, packId, P) {
+  function spawnPack(st, R, room, budget, eliteChance, packId, P, rareChance) {
     const pool = enemyPool(st);
     const members = [];
     let left = budget;
@@ -148,14 +150,21 @@
       members.push(k); left -= G.ENEMIES[k].cost;
     }
     if (!members.length) members.push(pool[0][0]);
-    const eliteIdx = G.chance(R, eliteChance) ? members.reduce((bi, k, i) => G.ENEMIES[k].cost > G.ENEMIES[members[bi]].cost ? i : bi, 0) : -1;
+    const bigIdx = members.reduce((bi, k, i) => G.ENEMIES[k].cost > G.ENEMIES[members[bi]].cost ? i : bi, 0);
+    const rare = G.chance(R, rareChance || 0);
+    const champ = !rare && st.depth >= 6 && G.chance(R, 0.12 + 0.03 * (st.tier || 0));
+    const eliteIdx = rare ? bigIdx : (G.chance(R, eliteChance) ? bigIdx : -1);
+    const champAff = champ ? G.rollElites(R, st, members[0]).slice(0, 1) : null;
     const hunt = st.mutators.indexOf('hunt') >= 0;
     members.forEach((k, i) => {
       const d = G.ENEMIES[k];
       const spots = freeTile(st, room, (x, y) => G.cheb(x, y, P.x, P.y) < 8 || get(st.map, x, y) === T.OIL || (get(st.map, x, y) === T.WATER && !d.waterRegen && G.chance(R, 0.5)));
       if (!spots.length) return;
       const s = G.pick(R, spots);
-      const e = G.mkEnemy(st, R, k, s[0], s[1], { pack: packId, awake: hunt, elite: i === eliteIdx ? G.rollElites(R, st, k) : null });
+      let el = i === eliteIdx ? G.rollElites(R, st, k) : null;
+      if (rare && i === eliteIdx) { const pool = G.rollElites(R, Object.assign({}, st, { depth: Math.max(st.depth, 14) }), k); el = pool.slice(0, 3 + (st.depth >= 15 ? 1 : 0) + Math.floor((st.tier || 0) / 2)); }
+      if (!el && champAff) el = champAff.slice();
+      const e = G.mkEnemy(st, R, k, s[0], s[1], { pack: packId, awake: hunt, elite: el, rare: rare && i === eliteIdx ? G.pick(R, G.RARE_A) + G.pick(R, ['', '・', '']) + G.pick(R, G.RARE_NAME) : null, hpMul: !rare && champAff ? 0.9 : null });
       e.face = G.ri(R, 0, 7);
       if (d.ai === 'gargoyle') e.statue = true;
     });
@@ -352,18 +361,20 @@
 
     // enemies
     const depth = st.depth;
-    let packs = Math.min(10, 3 + Math.floor(depth * 0.5));
+    const tier = st.tier || 0;
+    let packs = Math.min(12, 4 + Math.floor(depth * 0.55) + Math.floor(tier / 2));
     if (mut('crowded')) packs = Math.round(packs * 1.4);
-    let eliteChance = depth >= 2 ? Math.min(0.75, 0.12 + depth * 0.035) : 0;
+    let eliteChance = depth >= 2 ? Math.min(0.8, 0.15 + depth * 0.035 + 0.08 * tier) : 0;
     if (mut('elite')) eliteChance = Math.min(0.95, eliteChance * 2 + 0.15);
     if (mut('arcane')) eliteChance = Math.min(0.95, eliteChance + 0.25);
-    const budget = Math.min(9, 2 + Math.floor(depth * 0.6));
+    const rareChance = depth >= 4 ? Math.min(0.4, 0.06 + depth * 0.012 + 0.05 * tier) : 0;
+    const budget = Math.min(10, 2 + Math.floor(depth * 0.65) + Math.floor(tier / 2));
     const combatRooms = rooms.filter((r) => !calm(r));
     const order = G.shuffle(R, combatRooms.slice());
     order.sort((a, b) => ((roleOf.get(b) === 'chest' || roleOf.get(b) === 'armory' || roleOf.get(b) === 'cage') ? 1 : 0) - ((roleOf.get(a) === 'chest' || roleOf.get(a) === 'armory' || roleOf.get(a) === 'cage') ? 1 : 0));
     let packId = 1;
-    for (let i = 0; i < packs && order.length; i++) spawnPack(st, R, order[i % order.length], budget, eliteChance, packId++, P);
-    if (st.reward === 'elite' && order.length) spawnPack(st, R, order[G.ri(R, 0, order.length - 1)], budget, 1, packId++, P);
+    for (let i = 0; i < packs && order.length; i++) spawnPack(st, R, order[i % order.length], budget, eliteChance, packId++, P, rareChance);
+    if (st.reward === 'elite' && order.length) spawnPack(st, R, order[G.ri(R, 0, order.length - 1)], budget, 1, packId++, P, Math.min(0.6, rareChance + 0.3));
   }
 
   // ================================================================ boss floors
@@ -412,10 +423,12 @@
     P.x = 16; P.y = 23;
     set(m, 16, 8, T.FLOOR);
     for (const [k, x, y] of objs) if (G.floorLike(get(m, x, y)) && !G.entAt(st, x, y)) G.mkObj(st, k, x, y);
-    const els = cycle > 0 ? G.rollElites(R, st, type).slice(0, Math.min(3, cycle)) : [];
-    const boss = G.mkEnemy(st, R, type, 16, 8, { pack: 99, hpAdd: cycle * 10 + Math.max(0, st.depth - 10), bonusDmg: cycle });
+    const nEl = Math.min(4, cycle + Math.floor((st.tier || 0) / 2));
+    const els = nEl > 0 ? G.rollElites(R, st, type).slice(0, nEl) : [];
+    const boss = G.mkEnemy(st, R, type, 16, 8, { pack: 99, hpMul: 1.25 + 0.15 * cycle, bonusDmg: cycle });
     if (els.length) { boss.elite = els; if (els.indexOf('shielded') >= 0) boss.block = 6; }
     if (st.mutators.indexOf('hunt') >= 0) boss.awake = true;
+    st.enrageAt = st.turn + 45;
   }
 
   G.genFloor = function (st) {
@@ -424,6 +437,7 @@
     st.ents = [P];
     st.ground = []; st.pending = []; st.traps = []; st.corpses = [];
     st.floorFlags = {};
+    st.enrageAt = 0;
     P.burn = 0; P.root = 0; P.block = 0; P.mark = 0; P.frz = 0; P.poison = 0; P.bleed = 0;
     if (G.isBossDepth(st.depth)) genBoss(st, R); else genNormal(st, R);
     G.updateAwake(st);
