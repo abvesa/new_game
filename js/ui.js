@@ -231,7 +231,7 @@
     let h = `<div class="sec top"><div class="toprow">
       <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas class="orbcv" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
       <div class="topinfo">
-      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><button class="iconbtn" data-act="settings" title="音效設定">♪</button></div>
+      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><span><button class="iconbtn ascbtn ${st.ascPts ? 'glow' : ''}" data-act="ascend">昇華${st.ascPts ? ' +' + st.ascPts : ''}</button><button class="iconbtn" data-act="settings" title="音效設定">♪</button></span></div>
       <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span>${st.tier ? `・<span class="tierc">階級 ${G.roman(st.tier)}</span>` : ''}</div>
       <div class="chips">
         <span class="chip blk" data-tip="txt:${encodeURIComponent('格擋：在敵人行動時抵擋傷害，你的下回合開始時歸零。')}">格擋 ${P.block}</span>
@@ -766,12 +766,14 @@
     let h = '<div class="panel-screen"><h2>選擇你的起源</h2>';
     h += `<div class="tiers"><div class="tlabel">深淵階級</div>`;
     for (let t = 0; t <= (m.tierMax || 0) + 1; t++) h += `<button data-s="tier" data-t="${t}" class="${t === m.tier ? 'on' : ''}" ${t > (m.tierMax || 0) ? 'disabled' : ''}>${t === 0 ? '標準' : G.roman(t)}</button>`;
-    h += `<div class="tdesc">${esc(G.TIER_INFO(m.tier))}${(m.tierMax || 0) < 20 ? `<span class="dim">　在階級 ${G.roman(m.tierMax || 0) || '標準'} 擊敗第 10 層首領，解鎖下一階。</span>` : ''}</div></div><div class="cards">`;
+    h += `<div class="tdesc">${esc(G.TIER_INFO(m.tier))}${(m.tierMax || 0) < 20 ? `<span class="dim">　在階級 ${(m.tierMax ? G.roman(m.tierMax) : '標準')} 擊敗第 10 層首領，解鎖下一階。</span>` : ''}</div></div><div class="cards">`;
     for (const k in G.ORIGINS) {
       const o = G.ORIGINS[k], ok = UI.originOk(k);
       const u = G.UNLOCKS.find((x) => x.key === k && x.kind === 'origins');
       h += `<div class="card ${ok ? '' : 'locked'}" ${ok ? `data-s="origin" data-o="${k}"` : ''}>
         <div class="reward">${o.name}</div><div class="rdesc">${esc(o.desc)}</div>
+        <div class="opass"><b>天賦・${esc(G.ASCEND[k].passive.name)}</b>：${esc(G.ASCEND[k].passive.desc)}</div>
+        <div class="obr">昇華：${G.ASCEND[k].branches.map((b) => esc(b.name)).join('・')} <a data-s="tree" data-o="${k}">查看</a></div>
         <div class="ostats">生命 ${o.hp}・${G.WEAPONS[o.weapon].name}<br>${o.skills.map(([c, s]) => G.CORES[c].name + (s.filter(Boolean).length ? '（' + s.filter(Boolean).map((x) => G.SUPPORTS[x].name).join('、') + '）' : '')).join('・')}</div>
         ${ok ? '' : `<div class="lock">在聖所以 ${u ? u.cost : '?'} 記憶碎片解鎖</div>`}</div>`;
     }
@@ -845,6 +847,7 @@
       <p>・<b>銘刻</b>：用萃取針把一條詞綴從裝備上「拔」下來封存成銘文，再用銘刻墨刻到任何裝備的銘刻欄位——無視部位限制。</p>
       <p>・<b>熔合</b>：兩件同部位的裝備融合成一件，自選保留的詞綴；同名傳奇融合會升星。<b>腐化</b>是最後的賭注。</p>
       <p>・<b>符文等級</b>：裝備中的核心與支援符文隨擊殺成長（最高 20，腐化可突破）。支援符文每 5 級提升一階強度；重複的符文可以吞噬。<b>異化稜鏡</b>把核心符文變成它的變體形態。</p>
+      <p>・<b>起源與昇華</b>：每個起源都能使用所有技能，但各有一個常駐的<b>天賦</b>，以及一棵三分支的<b>昇華</b>樹（開局 1 點，每擊敗一名首領 +2，按 <b>P</b> 或點「昇華」）。一般節點有 3 階，第 r 階花費 r 點，越往上越貴；每條分支最後的 ◆ 終極節點會改變玩法，但整局只能選一個——那就是你的道路。取消一階需要手上有同樣多的未用點數，投入的點數會作廢。整棵樹約需 39 點，要走到很深的地方才點得滿。</p>
       <p>・<b>深淵階級</b>：擊敗第 10 層首領解鎖下一個階級——更強的敵人、更少的回溯、更好的戰利品，沒有上限。</p>
       <h3>核心規則</h3>
       <p>這是<b>回合制</b>遊戲：你行動一次，所有敵人才行動一次。不需要任何反應速度。</p>
@@ -914,6 +917,7 @@
       case 'r': case 'backspace': UI.doUndo(); e.preventDefault(); break;
       case 'x': UI.startExplore(); break;
       case 'i': UI.openCraft(null); break;
+      case 'p': UI.openAscend(); break;
       case 'm': UI.showMap = !UI.showMap; break;
       case '>': case 'g': if (G.tile(st, G.P(st).x, G.P(st).y) === T.STAIRS) UI.openDescent(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
@@ -1078,6 +1082,7 @@
       const act = el.dataset.act;
       if (act === 'settings') { UI.openSettings(); return; }
       if (act === 'craft') { UI.openCraft(null); return; }
+      if (act === 'ascend') { UI.openAscend(); return; }
       if (act === 'closesheet') { UI.closeSheet(); return; }
       if (UI.mobile && (act === 'skill' || act === 'sock')) {
         e.stopPropagation();
@@ -1111,6 +1116,7 @@
       else if (s === 'new') UI.showOrigins(false);
       else if (s === 'daily') UI.showOrigins(true);
       else if (s === 'origin') UI.startRun(el.dataset.o, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
+      else if (s === 'tree') { e.stopPropagation(); UI.openModal(`<h2>昇華・${esc(G.ORIGINS[el.dataset.o].name)}</h2><p class="sub">冒險開始時有 1 點，之後每擊敗一名首領獲得 2 點。第 r 階花費 r 點，◆ 終極節點整局只能選一個。</p>${UI.ascTreeHTML(el.dataset.o, null)}<div class="btns"><button data-act="close" class="primary">關閉</button></div>`, () => {}, { wide: true }); return; }
       else if (s === 'tier') { UI.meta.tier = +el.dataset.t; UI.saveMeta(); UI.showOrigins(false); }
       else if (s === 'sanctum') UI.showSanctum();
       else if (s === 'codex') UI.showCodex();
@@ -1130,7 +1136,11 @@
       if (G.FX.length) {
         const evs = G.FX.splice(0, G.FX.length);
         const rest = [];
-        for (const ev of evs) { if (ev.type === 'discover') UI.onDiscover(ev.kind, ev.id); else rest.push(ev); }
+        for (const ev of evs) {
+          if (ev.type === 'discover') UI.onDiscover(ev.kind, ev.id);
+          else if (ev.type === 'ascpt') { UI.toast('<b class="gold">獲得昇華點數</b>　點擊「昇華」或按 <b>P</b> 分配。', 'combo', 4500); G.A.play('levelup'); }
+          else rest.push(ev);
+        }
         G.R.consume(rest, UI.st);
       }
       G.R.draw(UI.st, UI);

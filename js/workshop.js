@@ -235,3 +235,51 @@
   G.TIER_INFO = (t) => t === 0 ? '標準的深淵。每層 1 次回溯。'
     : `敵人生命 +${35 * t}%、傷害 +${15 * t}%，精英與稀有怪更多${t >= 2 ? '，精英詞綴更多，沒有基礎回溯' : ''}。物品等級 +${2 * t}、通貨 +${25 * t}%、記憶碎片 +${50 * t}%。`;
 })();
+
+// ---------------------------------------------------------------- ascendancy (昇華)
+(function () {
+  const UI = G.UI, esc = G.esc;
+  UI.ascTreeHTML = function (origin, st) {
+    const T = G.ASCEND[origin];
+    const key = st ? G.ascKeystone(st) : null;
+    let h = `<div class="asc-passive"><b>天賦・${esc(T.passive.name)}</b>　${esc(T.passive.desc)}</div><div class="asc-tree">`;
+    for (const b of T.branches) {
+      h += `<div class="asc-br"><div class="asc-bn">${esc(b.name)}</div>`;
+      b.nodes.forEach((n, i) => {
+        const r = st ? G.ascRank(st, n.id) : 0;
+        const can = st ? G.ascCan(st, n.id) : false;
+        const cc = st && r ? G.ascCanCancel(st, n.id) : false;
+        const nextCost = r < n.max ? G.ascCost(n, r + 1) : 0;
+        const pips = n.key ? '' : `<i class="pips">${'●'.repeat(r)}${'○'.repeat(n.max - r)}</i>`;
+        const cur = r ? G.ascDesc(n, r) : G.ascDesc(n, 1);
+        const nxt = !n.key && r && r < n.max ? `<em>下一階：${esc(G.ascDesc(n, r + 1))}</em>` : '';
+        const locked = n.key && key && key !== n.id;
+        h += `<div class="asc-node ${r ? 'have' : ''} ${n.key ? 'key' : ''} ${locked ? 'locked' : ''}">
+          <div class="an-h"><b>${n.key ? '◆ ' : ''}${esc(n.name)}</b>${pips}</div><span>${esc(cur)}</span>${nxt}
+          ${st ? `<div class="an-btns">${r < n.max ? `<button data-act="asc" data-id="${n.id}" ${can === true ? '' : 'disabled'}>${r ? '升階' : '取得'}（${nextCost} 點）</button>` : '<small class="dim">已達最高階</small>'}${r ? `<button class="cancel" data-act="ascx" data-id="${n.id}" ${cc === true ? '' : 'disabled'} title="${esc(cc === true ? '' : cc)}">取消</button>` : ''}</div>${can !== true && r < n.max && can !== `需要 ${nextCost} 點` ? `<small>${esc(can)}</small>` : ''}` : `<small class="dim">${n.key ? `${G.ASC_KEY_COST} 點・只能選一個` : `${n.max} 階・1+2+3 點`}</small>`}
+        </div>`;
+        if (i < b.nodes.length - 1) h += '<div class="asc-link">│</div>';
+      });
+      h += '</div>';
+    }
+    return h + '</div>';
+  };
+  UI.openAscend = function () {
+    const st = UI.st;
+    if (!st || !G.ASCEND[st.origin]) return;
+    const render = (note) => `<h2>昇華・${esc(G.ORIGINS[st.origin].name)}</h2><p class="sub">可用點數 <b class="gold">${st.ascPts || 0}</b>・已投入 ${G.ascSpent(st)} / ${G.ascTreeCost(st.origin) - 2 * G.ASC_KEY_COST}　——　點數來自首領（每名 ${G.ASC_BOSS_PTS} 點）。第 r 階花費 r 點；◆ 終極節點整局只能選一個。取消一階需要手上有同樣多的未用點數，且那一階的投入會作廢。</p>${note ? `<div class="ws-note">${note}</div>` : ''}${UI.ascTreeHTML(st.origin, st)}<div class="btns"><button data-act="close" class="primary">完成</button></div>`;
+    const handler = (act, el) => {
+      if (act === 'asc') { if (G.ascTake(st, el.dataset.id)) { G.A.play('levelup'); UI.saveRun(); UI.renderSide(); } }
+      else if (act === 'ascx') {
+        const n = G.ascNode(el.dataset.id), c = G.ascCost(n, G.ascRank(st, n.id));
+        if (UI._ascConfirm !== n.id) { UI._ascConfirm = n.id; UI.openModal(render(`確定要取消「${esc(n.name)}」的一階嗎？投入的 ${c} 點會作廢。再按一次「取消」確認。`), handler, { wide: true }); return; }
+        UI._ascConfirm = null;
+        if (G.ascCancel(st, n.id)) { G.A.play('deny'); UI.saveRun(); UI.renderSide(); }
+      } else return;
+      UI._ascConfirm = null;
+      UI.openModal(render(), handler, { wide: true });
+    };
+    UI._ascConfirm = null;
+    UI.openModal(render(), handler, { wide: true });
+  };
+})();

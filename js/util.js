@@ -80,6 +80,7 @@ var G = globalThis.G = globalThis.G || {};
   G.combo = function (st, id, x, y) {
     if (G.PREVIEW) return;
     st.stats.combos[id] = (st.stats.combos[id] || 0) + 1;
+    if (!st.overloadUsed && G.asc && G.asc(st, 'r_overload')) { st.overloadUsed = true; G.reduceCds(st, 1); }
     G.emit('discover', { kind: 'combos', id });
     G.emit('combo', { id, x, y });
   };

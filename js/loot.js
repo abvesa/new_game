@@ -350,7 +350,7 @@
     const pool = opts.pool || G.BASE_POOL;
     const st = {
       ver: 3, seed, rng: G.hash(seed, 99), origin, depth: 1, turn: 1, map: null, ents: [], nextId: 1, nextUid: 1,
-      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1, tier: opts.tier || 0, mats: {}, inscr: [],
+      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1, tier: opts.tier || 0, mats: {}, inscr: [], ascR: {}, ascPts: 1,
       inv: { skills: [null, null, null, null], gear: { weapon: null, helm: null, armor: null, gloves: null, boots: null, amulet: null, ring1: null, ring2: null }, bag: new Array(16).fill(null) },
       flask: { charges: 2 + (opts.perks && opts.perks.flask ? 1 : 0), max: 3, prog: 0 },
       boons: [], mutators: [], reward: null, lootBonus: 0, baseHp: o.hp, mods: {},

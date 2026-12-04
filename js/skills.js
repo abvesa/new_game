@@ -207,6 +207,7 @@
       G.SUPPORTS[sp].mod(s, r);
       if (i === 0 && G.leg(st, 'twinRune')) G.SUPPORTS[sp].mod(s, r);
     });
+    if (G.asc(st, 'r_burst') && c.tags.indexOf('end') >= 0) s.burst = (typeof s.burst === 'number' ? s.burst : 0) + G.ascRank(st, 'r_burst');
     if (c.range) s.range = Math.max(1, s.range + G.mod(st, 'range'));
     if (s.push > 0 && c.tags.indexOf('push') >= 0) s.push += G.mod(st, 'push');
     if (s.dmg > 0 || c.tags.indexOf('dmg') >= 0) {
@@ -308,11 +309,15 @@
       if (!e.awake && G.mod(st, 'sleeperDmg')) dmg *= 2;
       if (s.execute && e.hp * 2 <= e.mhp) dmg += s.execute;
       dmg += G.playerBonus(st, e);
+      if (!s.melee && st.revenge) dmg += st.revenge;
       if (G.leg(st, 'deathMask') && P.hp * 10 < P.mhp * 3) dmg *= 2;
+      if (st.origin === 'shade' && !e.intent) dmg = Math.ceil(dmg * 1.4);
+      if (st.nextDouble) { dmg = Math.ceil(dmg * st.nextDouble); G.emit('text', { x: e.x, y: e.y, t: 'x' + st.nextDouble, c: '#c0a0ff' }); st.nextDouble = 0; }
     }
     if (dmg > 0) G.damage(st, e, dmg, { by: 'player', kind: s.melee ? 'melee' : 'skill', ox, oy, sunder: s.sunder || s.flail });
     if (s.melee && e.kind === 'enemy' && G.hasEl(e, 'thorns')) G.damage(st, P, 2, { by: 'enemy', eid: e.id, kind: 'thorns' });
-    if (!e.dead && s.cull && e.kind === 'enemy' && !G.edef(e).boss && e.hp * 100 <= e.mhp * s.cull) {
+    const cull = Math.max(s.cull || 0, G.asc(st, 'h_lethal') ? 10 + 5 * G.ascRank(st, 'h_lethal') : 0);
+    if (!e.dead && cull && e.kind === 'enemy' && !G.edef(e).boss && e.hp * 100 <= e.mhp * cull) {
       G.emit('text', { x: e.x, y: e.y, t: '收割', c: '#ff4060' });
       G.emit('slash', { x: e.x, y: e.y, c: '#ff3050' });
       G.kill(st, e, { by: 'player', kind: 'skill' });
@@ -736,8 +741,10 @@
   };
   C.decoy.run = function (st, s, tg) {
     if (G.entAt(st, tg.x, tg.y)) return;
-    const dc = G.mkAlly(st, 'decoy', tg.x, tg.y, { timer: 4 + (s.decoyT || 0), sk: Object.assign({}, s, { echo: 0 }) });
+    const tdc = G.ascRank(st, 't_decoy');
+    const dc = G.mkAlly(st, 'decoy', tg.x, tg.y, { timer: 4 + (s.decoyT || 0) + 2 * tdc, sk: Object.assign({}, s, { echo: 0 }) });
     if (s.decoyT) { dc.hp *= 2; dc.mhp *= 2; }
+    if (tdc) { dc.hp *= 2; dc.mhp *= 2; }
     G.emit('summon', { x: tg.x, y: tg.y, c: '#a0d0ff' });
   };
   C.twist.run = function (st, s, tg) {
@@ -749,7 +756,7 @@
   C.charm.run = function (st, s, tg) {
     const e = G.entAt(st, tg.x, tg.y);
     if (!e || e.kind !== 'enemy') return;
-    G.applyCharm(st, e, 2 + (G.leg(st, 'puppeteer') ? 1 : 0) + (s.charmPlus || 0));
+    G.applyCharm(st, e, 2 + (G.leg(st, 'puppeteer') ? 1 : 0) + Math.max(0, G.ascRank(st, 't_puppet') - 1) + (s.charmPlus || 0));
     G.hitEntity(st, s, e, { dmg: 0, push: 0 });
   };
   C.detonate.run = function (st, s, tg) {
@@ -768,7 +775,7 @@
   };
 
   // ---------------------------------------------------------------- new cores
-  G.skelMax = (st, s) => 2 + (s && s.fork ? 1 : 0) + (G.leg(st, 'lichCrown') ? 2 : 0) + (G.leg(st, 'corpseLord') ? 2 : 0) - (s && s.bigSkel ? 1 : 0);
+  G.skelMax = (st, s) => 2 + G.ascRank(st, 't_decoy') + (s && s.fork ? 1 : 0) + (G.leg(st, 'lichCrown') ? 2 : 0) + (G.leg(st, 'corpseLord') ? 2 : 0) - (s && s.bigSkel ? 1 : 0);
   G.skelHp = (s) => Math.max(2, 3 + s.dmg * 2) * (s.bigSkel ? 2 : 1);
   C.raise.run = function (st, s, tg) {
     const ci = st.corpses.findIndex((k) => k.x === tg.x && k.y === tg.y);
@@ -1042,7 +1049,10 @@
       G.emit('text', { x: P.x, y: P.y, t: '回音！', c: '#ff8c2e' });
       run();
     }
+    st.revenge = 0;
+    if (G.asc(st, 's_after') && ['dash', 'blink', 'leap', 'swap'].indexOf(s.core) >= 0 && !P.dead) { P.block += 5; st.nextDouble = Math.max(st.nextDouble || 0, 2); G.emit('text', { x: P.x, y: P.y, t: '殘影', c: '#c0a0ff' }); }
     if (G.leg(st, 'chrono') && !st.floorFlags.chrono) { st.floorFlags.chrono = 1; tab.cdLeft = 0; G.emit('text', { x: P.x, y: P.y, t: '時之裂隙', c: '#ff8c2e' }); }
+    else if (G.asc(st, 'r_circuit') && st.castCount % 4 === 0) { tab.cdLeft = 0; G.emit('text', { x: P.x, y: P.y, t: '奧術迴路', c: '#a0c0ff' }); }
     else tab.cdLeft = s.cd;
     return true;
   };

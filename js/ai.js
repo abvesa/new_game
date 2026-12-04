@@ -491,10 +491,14 @@
     let n = dmg;
     if (src.charm > 0 && G.leg(st, 'puppeteer')) n *= 2;
     if (t.kind === 'enemy' && G.leg(st, 'mirror')) n *= 2;
+    if (t.kind === 'enemy' && t !== src && st.origin === 'trickster') n = Math.ceil(n * 1.5);
     if (src.twisted && t.kind === 'enemy' && t !== src) G.combo(st, 'redirect', t.x, t.y);
     const el = fx === 'fire' ? 'fire' : fx === 'chill' ? 'cold' : fx === 'poison' ? 'poison' : fx === 'lightning' ? 'storm' : null;
     const dealt = G.damage(st, t, n, { by: 'enemy', eid: src.id, kind: 'attack', ox: src.x, oy: src.y, charmed: src.charm > 0, el });
     if (dealt > 0 && G.hasEl(src, 'leeching')) G.heal(st, src, 2);
+    const tm = t.kind === 'enemy' && t !== src && !t.dead ? G.ascRank(st, 't_mirror') : 0;
+    if (tm >= 2) t.mark = 1;
+    if (tm >= 3) G.applyBleed(st, t, 3, 'player');
     if (dealt > 0 && fx === 'drain') G.heal(st, src, 1);
     if (t.dead || t.kind === 'obj') return;
     if (st.mutators.indexOf('bloodmoon') >= 0 && dealt > 0) G.applyBleed(st, t, 2, 'env');

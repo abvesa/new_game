@@ -34,7 +34,7 @@
       <div class="m-info"><div class="m-l1"><b>第 ${st.depth} 層</b> <span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span>${st.tier ? ` <span class="tierc">${G.roman(st.tier)}</span>` : ''}${st.mutators.length ? ` <span class="m-mut" data-tip="txt:${encodeURIComponent(st.mutators.map((m) => G.MUTATORS[m].name + '：' + G.MUTATORS[m].desc).join('\n'))}">變異×${st.mutators.length}</span>` : ''}</div>
       <div class="m-l2"><span class="c-fl">血瓶 ${st.flask.charges}/${st.flask.max}<small>·${st.flask.prog}/${need}</small></span><span class="c-un">回溯 ${st.undo}</span><span class="c-go">金 ${st.gold}</span>${P.block ? `<span class="c-bl">格擋 ${P.block}</span>` : ''}</div>
       ${statusMini(P)}</div>
-      <button class="m-menu" data-m="menu" aria-label="選單">☰</button>`;
+      <button class="m-menu ${st.ascPts ? 'glow' : ''}" data-m="menu" aria-label="選單">☰</button>`;
     const last = st.log[st.log.length - 1];
     let h = `<div class="m-ticker ${last ? 'lc-' + last.c : ''}">${last ? esc(last.m) : ''}</div><div class="m-skills">`;
     st.inv.skills.forEach((t, i) => {
@@ -95,6 +95,7 @@
     const st = UI.st;
     const fs = document.fullscreenElement;
     UI.openModal(`<h2>暫停</h2><div class="btns col"><button data-act="close" class="primary">繼續遊戲</button>
+      <button data-act="ascend">✦ 昇華${st && st.ascPts ? `（+${st.ascPts}）` : ''}</button>
       <button data-act="craft">⚒ 工坊（打造）</button>
       <button data-act="map">地圖</button>
       <button data-act="settings">音效設定</button>
@@ -103,6 +104,7 @@
       if (act === 'help') UI.openModal(UI.helpHTML(), () => {}, { wide: true });
       if (act === 'settings') UI.openSettings();
       if (act === 'craft') { UI.closeModal(); UI.openCraft(null); }
+      if (act === 'ascend') { UI.closeModal(); UI.openAscend(); }
       if (act === 'map') { UI.closeModal(); UI.showMap = true; }
       if (act === 'fs') { UI.closeModal(); UI.toggleFullscreen(); }
       if (act === 'quit') { UI.saveRun(); UI.showTitle(); }
