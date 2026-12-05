@@ -301,6 +301,7 @@
     // ---- enemy died
     st.stats.kills++;
     if (e.storyId && G.storyOnKill) G.storyOnKill(st, e, src);
+    if (e.qflag && st.story) { G.sflag(st, e.qflag); if (e.qflag === 'brandDown') G.unlockFeature(st, 'inscribe'); G.campRefreshObjective(st); G.log(st, `${G.ename(e)}倒下了。`, 'good'); }
     st.floorKills = (st.floorKills || 0) + 1;
     G.emit('die', { x, y, color: d.color, big: !!d.boss, id: e.id, ekind: 'enemy', etype: e.type });
     if (src.charmed) G.combo(st, 'charmkill', x, y);
@@ -847,6 +848,14 @@
     for (let i = st.ground.length - 1; i >= 0; i--) {
       const g = st.ground[i];
       if (g.x !== P.x || g.y !== P.y) continue;
+      if (g.item.kind === 'quest') {
+        st.ground.splice(i, 1);
+        const txt = G.campQuestPickup(st, g.item);
+        G.log(st, `取得：${g.item.name}`, 'r3');
+        G.emit('pickup', { x: P.x, y: P.y, r: 3 });
+        G.emit('questitem', { name: g.item.name, text: txt });
+        continue;
+      }
       if (g.item.kind === 'mat') {
         st.mats[g.item.mat] = (st.mats[g.item.mat] || 0) + g.item.n;
         st.ground.splice(i, 1);
@@ -1312,8 +1321,9 @@
     G.log(st, `${G.ename(e)} 倒下了！通往更深處的階梯出現了。`, 'good');
     G.emit('shake', { n: 14 });
     for (const o of st.ents) if (o.kind === 'enemy' && !o.dead && o !== e) G.kill(st, o, { by: 'env', kind: 'fall' });
-    if (st.depth === 10) st.victory = true;
-    if (G.storyBossDeath) G.storyBossDeath(st);
+    if (st.mode === 'story') { G.campBossDown(st); if (st.story.zone === 'eye') st.victory = true; }
+    else if (st.depth === 10) st.victory = true;
+    if (G.storyBossDeath && st.story) G.storyBossDeath(st);
     G.log(st, '首領的殘骸散落著閃耀的通貨。', 'good');
   };
 
@@ -1347,6 +1357,7 @@
     if (o.used) return false;
     if (d.interact === 'bell') {
       o.used = true;
+      if (G.campOnBell) G.campOnBell(st);
       G.emit('bell', { x: o.x, y: o.y });
       G.emit('boom', { x: o.x, y: o.y, r: 4, ring: true, c: '#e0c080' });
       G.emit('shake', { n: 6 });

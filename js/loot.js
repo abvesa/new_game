@@ -107,7 +107,7 @@
   }
   G.gearName = gearName;
   G.itemName = (it) => it.name;
-  G.itemColor = (it) => it.kind === 'support' ? G.SUPPORTS[it.sup].color : it.kind === 'mat' ? G.MATS[it.mat].color : G.RCOL[Math.max(0, it.rarity)];
+  G.itemColor = (it) => it.kind === 'quest' ? '#ffd070' : it.kind === 'support' ? G.SUPPORTS[it.sup].color : it.kind === 'mat' ? G.MATS[it.mat].color : G.RCOL[Math.max(0, it.rarity)];
   G.price = function (it) {
     if (it.kind === 'support') return 30 + (it.lvl || 1) * 4;
     if (it.kind === 'tablet') return [20, 35, 65, 130][it.rarity] + (it.lvl || 1) * 4;
@@ -351,7 +351,7 @@
     const pool = opts.pool || G.BASE_POOL;
     const st = {
       ver: 3, seed, rng: G.hash(seed, 99), origin, depth: 1, turn: 1, map: null, ents: [], nextId: 1, nextUid: 1,
-      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1, tier: opts.tier || 0, mats: {}, inscr: [], ascR: {}, ascPts: 1,
+      ground: [], pending: [], traps: [], corpses: [], gold: 0, biome: 'crypt', lastMoveDir: -1, tier: opts.tier || 0, mode: opts.mode || 'endless', mats: {}, inscr: [], ascR: {}, ascPts: 1,
       inv: { skills: [null, null, null, null], gear: { weapon: null, helm: null, armor: null, gloves: null, boots: null, amulet: null, ring1: null, ring2: null }, bag: new Array(16).fill(null) },
       flask: { charges: 2 + (opts.perks && opts.perks.flask ? 1 : 0), max: 3, prog: 0 },
       boons: [], mutators: [], reward: null, lootBonus: 0, baseHp: o.hp, mods: {},
@@ -376,7 +376,12 @@
     P.hp = P.mhp;
     st.undo = G.floorUndo(st);
     st.biome = G.chance(st, 0.5) ? 'crypt' : 'mire';
-    if (G.storyInit) G.storyInit(st, st);
+    if (st.mode === 'story' && G.storyInit) {
+      G.storyInit(st, st);
+      G.campStart(st);
+      G.log(st, `${o.name}被丟進了深淵。`, 'depth');
+      return st;
+    }
     G.discover('biomes', st.biome);
     G.genFloor(st);
     G.log(st, `${o.name}踏入了深淵。`, 'depth');

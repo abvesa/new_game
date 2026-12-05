@@ -237,11 +237,15 @@
       apply: (st, it, vid) => { it.vt = vid || null; it.name = G.coreName(it) + '石板'; return `化為【${G.coreName(it)}】。`; },
     },
   };
-  G.craftFor = function (it) {
+  const NEED = { extract: 'inscribe', inscribe: 'inscribe', prism: 'prism', corrupt: 'corrupt' };
+  G.craftFor = function (it, st) {
     if (!it) return [];
+    st = st || (G.UI && G.UI.st);
+    if (st && !G.featureOn(st, 'workshop')) return [];
     const out = [];
     for (const k in G.CRAFT) {
       const c = G.CRAFT[k];
+      if (st && NEED[k] && !G.featureOn(st, NEED[k])) continue;
       if (c.for === 'gear' && G.isGear(it)) out.push(k);
       else if (c.for === 'tablet' && it.kind === 'tablet') out.push(k);
       else if (c.for === 'rune' && (it.kind === 'tablet' || it.kind === 'support')) out.push(k);
@@ -259,7 +263,7 @@
   G.craftApply = function (st, ref, k, arg) {
     const it = G.refItem(st, ref);
     const c = G.CRAFT[k];
-    if (!it || G.craftCan(st, it, k, ref) !== true) return null;
+    if (!it || G.craftFor(it, st).indexOf(k) < 0 || G.craftCan(st, it, k, ref) !== true) return null;
     let msg;
     if (k === 'fuse') msg = G.fuseApply(st, ref, arg.ref, arg.keep);
     else if (k === 'devour') msg = G.devourApply(st, it, arg);

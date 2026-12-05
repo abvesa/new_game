@@ -151,6 +151,10 @@
     merchant: { name: '流浪商人', color: '#f4d070', interact: 'merchant', desc: '用金幣交易物品與服務。' },
     event: { name: '奇異之物', color: '#c8a8ff', interact: 'event', desc: '走向它來調查。' },
     npc: { name: '人物', color: '#e8d8b0', interact: 'npc', desc: '走向對方來交談。你也可以選擇拔劍。' },
+    anvil: { name: '沃格的鐵砧', color: '#e0a070', interact: 'anvil', desc: '工坊。用通貨打造你的裝備與符文。' },
+    altar: { name: '刻印祭壇', color: '#f2d256', interact: 'altar', desc: '在這裡分配昇華點數。' },
+    waystone: { name: '傳送石', color: '#9ad0ff', interact: 'waystone', desc: '觸碰它，在營地與已經去過的區域之間移動。' },
+    note: { name: '遺留的文字', color: '#d8c8a0', interact: 'note', desc: '某個人留下的東西。走向它來閱讀。' },
   };
 
   // ================================================================ elite affixes

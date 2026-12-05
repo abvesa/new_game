@@ -508,6 +508,11 @@
     ctx.scale(ts * 1.08, ts * 1.08);
     try { f(ctx, { t: time + e.id * 0.5, ex: e.x, ey: e.y, step: 0, atk: 0 }, e); } catch (err) { /* ignore */ }
     ctx.restore();
+    if ((e.qmark || e.quest) && !e.used) {
+      const bob = Math.sin(time * 4 + e.id) * ts * 0.05, my = Y - ts * (e.type === 'npc' ? 1.05 : 0.75) + bob;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(X, my, ts * 0.17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd040'; ctx.font = `bold ${Math.max(11, ts * 0.3)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', X, my + 1);
+    }
     if (e.type === 'npc' && G.NPCS[e.npc]) {
       const N = G.NPCS[e.npc];
       ctx.font = `bold ${Math.max(10, ts * 0.22)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -968,7 +973,7 @@
       const k = l.life / l.max;
       lights.push([l.x, l.y, l.r * (0.6 + 0.4 * k), k, l.c, 0.3 * k]);
     }
-    const dark = Math.min(0.9, (DARK[st.biome] || 0.6) + Math.min(0.08, st.depth * 0.004) + (st.mutators.indexOf('dark') >= 0 ? 0.18 : 0));
+    const dark = (st.story && st.story.inHub) ? 0.28 : Math.min(0.9, (DARK[st.biome] || 0.6) + Math.min(0.08, st.depth * 0.004) + (st.mutators.indexOf('dark') >= 0 ? 0.18 : 0));
     lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, W, H);

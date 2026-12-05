@@ -246,8 +246,8 @@
     regent: { npc: 'regent',
       text: () => '骨冠碎裂的地方，浮起一道半透明的身影。他的手背上也有一枚刻印——已經爛成了黑色的洞。\n\n「三百年前，我也是鑰匙。」殘影說，「他們告訴我，封印會讓我永垂不朽。」\n\n「我走到了最深處。那裡沒有門，沒有鎖。只有一張嘴，和七百個被吃掉的名字。我沒有封印任何東西——我只是被留下來，守著它。」\n\n「你也會的。除非……」',
       choices: (st) => [
-        { t: '「除非什麼？」（聽完他的話）', run: (st) => { const m = G.storyMem(st); G.sflag(st, 'knowsTruth'); G.jot(st, '真相：封印從未成功，深淵以名字為食。'); return END(`「除非你在它吃掉你之前，先想起自己是誰。」\n\n殘影伸手碰了碰你的刻印。一段記憶浮上來：\n\n「${m || '……但你已經想起來了。'}」\n\n他笑了，在光裡散去。`); } },
-        { t: '戴上他的骨冠（獲得骨冠的力量）', run: (st, o) => { G.sflag(st, 'crown'); G.rep(st, 'choir', 2); G.dropItem(st, o.x, o.y, G.mkLegend(st, 'lichCrown', st.depth + 2)); G.sflag(st, 'knowsTruth'); return END('骨冠還帶著他的體溫。他沒有阻止你，只是嘆了口氣：\n\n「每一個國王，一開始都只是想活下去。」'); } },
+        { t: '「除非什麼？」（聽完他的話）', run: (st) => { if (G.unlockFeature) G.unlockFeature(st, 'ascend'); const m = G.storyMem(st); G.sflag(st, 'knowsTruth'); G.jot(st, '真相：封印從未成功，深淵以名字為食。'); return END(`「除非你在它吃掉你之前，先想起自己是誰。」\n\n殘影伸手碰了碰你的刻印。一段記憶浮上來：\n\n「${m || '……但你已經想起來了。'}」\n\n他笑了，在光裡散去。你的刻印第一次發出了金色的光——它記住了這場戰鬥。\n\n【解鎖：昇華】擊敗首領獲得的力量，可以在營地的刻印祭壇分配。`); } },
+        { t: '戴上他的骨冠（獲得骨冠的力量）', run: (st, o) => { if (G.unlockFeature) G.unlockFeature(st, 'ascend'); G.sflag(st, 'crown'); G.rep(st, 'choir', 2); G.dropItem(st, o.x, o.y, G.mkLegend(st, 'lichCrown', st.depth + 2)); G.sflag(st, 'knowsTruth'); return END('骨冠還帶著他的體溫。他沒有阻止你，只是嘆了口氣：\n\n「每一個國王，一開始都只是想活下去。」\n\n【解鎖：昇華】'); } },
       ] },
     // ---------------------------------------------------------------- depth 6: the camp
     kaen: { npc: 'kaen',
@@ -430,7 +430,7 @@
   // boss floors: depth 5 regent ghost after the kill; depth 10 the final battle shaped by your path
   G.storyBossSetup = function (st, boss) {
     const s = S(st); if (!s) return;
-    if (st.depth !== 10) return;
+    if (s.zone !== 'eye') return;
     const P = G.P(st), path = s.path || 'nameless';
     const allies = [], foes = [];
     if (path === 'seal') { if (G.alive(st, 'seran')) allies.push('seranAlly'); allies.push('zealotAlly'); foes.push('chorister', 'chorister'); }
@@ -465,8 +465,8 @@
   // after a boss dies
   G.storyBossDeath = function (st) {
     const s = S(st); if (!s) return;
-    if (st.depth === 5) { const sp = near(st, G.P(st).x, G.P(st).y, 1, 2)[0]; if (sp) G.mkObj(st, 'npc', sp[0], sp[1], { npc: 'regent', scene: 'regent' }); G.objective(st, '骨冠領主倒下了。它的殘影似乎有話想說。'); }
-    if (st.depth === 10) s.pending = 'ending';
+    if (s.zone === 'regent') { const sp = near(st, G.P(st).x, G.P(st).y, 1, 2)[0]; if (sp) G.mkObj(st, 'npc', sp[0], sp[1], { npc: 'regent', scene: 'regent', qmark: 1 }); G.objective(st, '骨冠領主倒下了。它的殘影似乎有話想說。'); }
+    if (s.zone === 'eye') s.pending = 'ending';
   };
 
   // ================================================================ running a scene
@@ -482,7 +482,12 @@
     s.met[G.SCENES[sceneId].npc] = 1;
     const r = ch.run(st, o);
     if (typeof r === 'string' && r[0] === '{') return { next: r.slice(1, -1) };
-    if (r && r.end != null) { o.used = true; G.cleanup(st); G.recalc(st); return { end: r.end }; }
+    if (r && r.end != null) {
+      if (!o.persist) { o.used = true; s.done[sceneId] = 1; if (o.flagOnDone) G.sflag(st, o.flagOnDone); }
+      G.cleanup(st); G.recalc(st);
+      if (G.campRefreshObjective && st.mode === 'story') G.campRefreshObjective(st);
+      return { end: r.end };
+    }
     return { end: '' };
   };
 

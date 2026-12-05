@@ -987,6 +987,69 @@
   M.hollowFoe = (c, a) => NPC.hollow(c, a);
   M.zealotAlly = (c, a) => M.zealot(c, a);
   M.choristerAlly = (c, a) => M.chorister(c, a);
+
+  NPC.edwin = (c, a) => {
+    c.save(); c.translate(0, 0.03); c.rotate(-0.08);
+    S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#4a4038', armor: 'robe', weapon: 'fist' }), null);
+    c.restore();
+    ell(c, 0.04, -0.22, 0.08, 0.05, '#d8d0c0', 0.01);
+    ln(c, 0.2, -0.3, 0.16, 0.34, '#6a5040', 0.03); poly(c, [0.12, 0.3, 0.22, 0.3, 0.2, 0.4, 0.14, 0.4], '#8a8a90', 0.015);
+    const fl = 0.8 + 0.2 * Math.sin(a.t * 7);
+    ln(c, -0.18, -0.12, -0.18, 0.02, '#4a3a2a', 0.015); poly(c, [-0.23, 0.02, -0.13, 0.02, -0.14, 0.14, -0.22, 0.14], '#c8a050', 0.015);
+    glow(c, -0.18, 0.08, 0.28 * fl, '#ffc060', 0.7); circ(c, -0.18, 0.08, 0.025, '#fff0c0', 0);
+  };
+  NPC.vorg = (c, a) => {
+    c.save(); c.scale(1.12, 1.08);
+    S.hero(c, a, look({ cloak: '#3a2418', armor: 'leather', weapon: 'hammer' }), null);
+    c.restore();
+    poly(c, [-0.1, -0.14, 0.12, -0.14, 0.1, 0.1, -0.08, 0.1], '#5a3a24', 0.015);
+    ell(c, 0.05, -0.25, 0.08, 0.06, '#6a3a20', 0.01);
+    if (Math.sin(a.t * 3) > 0.9) glow(c, 0.25, -0.2, 0.12, '#ffb050', 0.8);
+  };
+  NPC.ilma = (c, a) => { c.save(); c.globalAlpha *= 0.6 + 0.15 * Math.sin(a.t * 2.5); glow(c, 0, -0.1, 0.45, '#ffb070', 0.45); S.hero(c, a, look({ cloak: '#8a5a30', armor: 'leather', weapon: 'hammer' }), null); c.restore(); ell(c, 0.05, -0.31, 0.08, 0.03, '#3a2a20', 0.012); circ(c, 0.02, -0.31, 0.022, '#ffd080', 0); circ(c, 0.08, -0.31, 0.022, '#ffd080', 0); };
+  NPC.cells = (c, a) => {
+    for (let i = 0; i < 3; i++) { c.save(); c.translate(-0.18 + i * 0.18, 0.06 + (i % 2) * 0.04); c.scale(0.55, 0.55); S.hero(c, Object.assign({}, a, { t: a.t + i, atk: 0 }), look({ cloak: ['#7a4a2a', '#5a4a3a', '#6a3a2a'][i], armor: 'robe' }), null); c.restore(); }
+    for (let i = 0; i < 6; i++) ln(c, -0.32 + i * 0.13, -0.42, -0.32 + i * 0.13, 0.38, '#5a5a62', 0.025);
+    ln(c, -0.36, -0.42, 0.36, -0.42, '#4a4a52', 0.03); ln(c, -0.36, 0.0, 0.36, 0.0, '#4a4a52', 0.02);
+  };
+  NPC.sprout = (c, a) => { c.save(); c.scale(0.68, 0.68); c.translate(0, 0.17); S.hero(c, a, look({ cloak: '#5a7a3a', armor: 'leather', weapon: 'fist' }), null); c.restore(); glow(c, 0.12, 0.02, 0.1, '#c8f0a0', 0.6); circ(c, 0.12, 0.02, 0.025, '#e0ffc0', 0); };
+  NPC.sea = (c, a) => {
+    for (let k = 0; k < 4; k++) { const y = 0.25 - k * 0.12, ph = a.t * 1.5 + k; c.beginPath(); for (let i = 0; i <= 12; i++) { const x = -0.42 + i * 0.07; const yy = y + Math.sin(ph + i * 0.8) * 0.03; if (i) c.lineTo(x, yy); else c.moveTo(x, yy); } c.strokeStyle = `rgba(184,160,255,${0.6 - k * 0.12})`; c.lineWidth = 0.025; c.stroke(); }
+    glow(c, 0, 0, 0.45, '#8060ff', 0.3);
+    for (let i = 0; i < 5; i++) { const an = a.t * 0.5 + i * 1.3; circ(c, Math.cos(an) * 0.3, -0.2 + Math.sin(an * 1.3) * 0.15, 0.015, '#e8e0ff', 0); }
+  };
+  NPC.brand = (c, a) => S.hero(c, a, look({ cloak: '#a07830', armor: 'plate', aRar: 1, weapon: 'greatsword', helm: 'ironhelm' }), null);
+  M.brandFoe = (c, a) => NPC.brand(c, a);
+  M.prophetFoe = (c, a) => NPC.prophet(c, a);
+  O.anvil = (c, a) => {
+    poly(c, [-0.3, -0.04, 0.32, -0.04, 0.24, 0.06, 0.1, 0.08, 0.12, 0.24, 0.2, 0.3, -0.2, 0.3, -0.12, 0.24, -0.1, 0.08, -0.22, 0.06], '#5a5e68', 0.03);
+    ln(c, -0.28, -0.04, 0.3, -0.04, '#9aa0aa', 0.02);
+    ln(c, 0.18, -0.3, 0.05, -0.08, '#6a4a2a', 0.03); poly(c, [0.12, -0.36, 0.26, -0.3, 0.22, -0.22, 0.08, -0.28], '#7a7e88', 0.015);
+    if (Math.sin(a.t * 2.3) > 0.85) for (let i = 0; i < 4; i++) circ(c, -0.05 + i * 0.05, -0.12 - i * 0.03, 0.012, '#ffc060', 0);
+    glow(c, 0, -0.06, 0.3, '#ff9040', 0.18);
+  };
+  O.altar = (c, a) => {
+    poly(c, [-0.26, 0.32, 0.26, 0.32, 0.2, 0.0, -0.2, 0.0], '#4a4050', 0.03);
+    poly(c, [-0.3, 0.0, 0.3, 0.0, 0.26, -0.06, -0.26, -0.06], '#6a6070', 0.02);
+    const p = 0.7 + 0.3 * Math.sin(a.t * 2);
+    glow(c, 0, -0.2, 0.32 * p, '#f2d256', 0.6);
+    c.save(); c.translate(0, -0.2); c.rotate(a.t * 0.4);
+    for (let i = 0; i < 6; i++) { const an = i * TAU / 6; ln(c, Math.cos(an) * 0.05, Math.sin(an) * 0.05, Math.cos(an) * 0.12, Math.sin(an) * 0.12, '#ffe8a0', 0.02); }
+    c.restore(); circ(c, 0, -0.2, 0.035, '#fff4d0', 0);
+  };
+  O.waystone = (c, a) => {
+    poly(c, [-0.14, 0.34, 0.14, 0.34, 0.1, -0.36, 0, -0.44, -0.1, -0.36], '#4a5060', 0.03);
+    const p = 0.6 + 0.4 * Math.sin(a.t * 2.2);
+    for (let i = 0; i < 3; i++) { const y = -0.24 + i * 0.16; ln(c, -0.05, y, 0.05, y + 0.04, `rgba(150,210,255,${p})`, 0.02); }
+    glow(c, 0, -0.08, 0.34 * p, '#9ad0ff', 0.45);
+  };
+  O.note = (c, a, e) => {
+    c.save(); c.translate(0, 0.16); c.rotate(-0.2);
+    poly(c, [-0.18, -0.12, 0.18, -0.12, 0.2, 0.1, -0.16, 0.12], e && e.used ? '#8a8070' : '#d8ccb0', 0.02);
+    for (let i = 0; i < 3; i++) ln(c, -0.12, -0.06 + i * 0.05, 0.12, -0.06 + i * 0.05, '#6a5a48', 0.008);
+    c.restore();
+    if (!(e && e.used)) glow(c, 0, 0.12, 0.25, '#ffe8b0', 0.25 + 0.1 * Math.sin(a.t * 3));
+  };
   O.npc = (c, a, e) => (NPC[e && e.npc] || NPC.prisoner)(c, a, e);
   const ptCache = {};
   S.npcPortrait = function (npc) {
@@ -1094,6 +1157,19 @@
   };
   S.itemIcon = function (it) {
     if (it.kind === 'mat') return S.matIcon(it.mat);
+    if (it.kind === 'quest') {
+      const key = 'quest' + it.id;
+      if (iconCache[key]) return iconCache[key];
+      const n = 64, cv = mkCanvas(n), c = cv.getContext('2d');
+      c.translate(n / 2, n / 2); c.scale(n, n);
+      glow(c, 0, 0, 0.5, '#ffd070', 0.6);
+      if (it.id === 'q_core') { circ(c, 0, 0.02, 0.2, '#ff6020', 0.03); circ(c, -0.05, -0.03, 0.08, '#ffd080', 0); }
+      else if (it.id === 'q_gear') { for (let i = 0; i < 10; i++) { const an = i * TAU / 10; poly(c, [Math.cos(an - 0.15) * 0.22, Math.sin(an - 0.15) * 0.22, Math.cos(an) * 0.32, Math.sin(an) * 0.32, Math.cos(an + 0.15) * 0.22, Math.sin(an + 0.15) * 0.22], '#c8a050', 0.01); } circ(c, 0, 0, 0.22, '#c8a050', 0.03); circ(c, 0, 0, 0.08, '#3a2a10', 0); }
+      else if (it.id === 'q_lantern') { poly(c, [-0.12, -0.2, 0.12, -0.2, 0.14, 0.2, -0.14, 0.2], '#c8a050', 0.03); circ(c, 0, 0, 0.08, '#fff0c0', 0); }
+      else if (it.id === 'q_shard') { poly(c, [0, -0.32, 0.18, -0.02, 0.06, 0.32, -0.16, 0.08], '#b890ff', 0.03); }
+      else { poly(c, [-0.22, -0.28, 0.22, -0.28, 0.24, 0.28, -0.2, 0.3], '#8a5a30', 0.03); poly(c, [-0.16, -0.22, 0.16, -0.22, 0.18, 0.22, -0.14, 0.24], '#d8ccb0', 0); for (let i = 0; i < 4; i++) ln(c, -0.1, -0.14 + i * 0.09, 0.12, -0.14 + i * 0.09, '#6a5a48', 0.012); }
+      return (iconCache[key] = cv.toDataURL());
+    }
     const key = it.kind + (it.base || '') + (it.core || '') + (it.sup || '') + it.rarity + (it.leg || '') + (it.corrupt ? 'c' : '');
     if (iconCache[key]) return iconCache[key];
     if (it.kind === 'tablet') return (iconCache[key] = S.coreIcon(it.core, it.rarity));

@@ -203,12 +203,13 @@
 
   // ================================================================ normal floor
   function genNormal(st, R) {
-    const W = 48, H = 34, m = newMap(W, H);
+    const zdef = st.mode === 'story' && st.story && G.ZONES[st.story.zone];
+    const W = zdef ? zdef.size[0] : 60, H = zdef ? zdef.size[1] : 42, m = newMap(W, H);
     st.map = m;
     const B = G.BIOMES[st.biome] || G.BIOMES.crypt;
     const mut = (k) => st.mutators.indexOf(k) >= 0;
     const rooms = [];
-    const want = G.ri(R, 9, 12);
+    const want = zdef ? G.ri(R, zdef.rooms[0], zdef.rooms[1]) : G.ri(R, 12, 15);
     for (let a = 0; a < 600 && rooms.length < want; a++) {
       const w = G.ri(R, 5, 11), h = G.ri(R, 5, 8);
       const x = G.ri(R, 1, W - w - 1), y = G.ri(R, 1, H - h - 1);
@@ -245,16 +246,17 @@
     const others = G.shuffle(R, rooms.filter((r) => r !== start && r !== stairsRoom));
     const specials = ['chest'];
     if (G.chance(R, 0.45) || st.reward === 'shrine') specials.push('shrine');
-    if (G.chance(R, 0.30) || st.reward === 'merchant') specials.push('merchant');
+    if ((!zdef && G.chance(R, 0.30)) || (zdef && G.chance(R, 0.15)) || st.reward === 'merchant') specials.push('merchant');
     if (G.chance(R, 0.55)) specials.push('event');
     if (st.reward === 'treasure') specials.push('chest');
     if (st.reward === 'armory') specials.push('armory');
     if (st.reward === 'forge') specials.push('forge');
     if (G.chance(R, 0.25)) specials.push('cage');
     if (G.chance(R, 0.25)) specials.push('fountain');
+    if (zdef) { specials.push('event'); if (G.chance(R, 0.6)) specials.push('event'); specials.push('chest'); if (G.chance(R, 0.4)) specials.push('cage'); }
+    else if (G.chance(R, 0.5)) specials.push('event');
     const roleOf = new Map();
     specials.forEach((s, i) => { if (others[i]) roleOf.set(others[i], s); });
-    if (st.story && st.depth === 6) { const fr = others.find((r) => !roleOf.has(r) && r.w >= 6 && r.h >= 5) || others.find((r) => !roleOf.has(r)); if (fr) roleOf.set(fr, 'camp'); }
     const calm = (r) => r === start || roleOf.get(r) === 'merchant' || roleOf.get(r) === 'shrine' || roleOf.get(r) === 'camp';
 
     // decorate with biome features
@@ -357,18 +359,25 @@
     }
 
     // story: people, pacts and the consequences of what you did
-    if (G.storyPlace && st.story) {
+    if (zdef && G.campPlace) {
       const used = new Set(roleOf.keys());
       const spotFor = (kind) => {
         if (kind === 'near') { const s = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) < 2 || G.cheb(x, y, P.x, P.y) > 4); return s.length ? G.pick(R, s) : null; }
-        if (kind === 'camp') { for (const [r, role] of roleOf) if (role === 'camp') return centerFree(st, r); }
+        if (kind === 'landmark') {
+          const far = rooms.filter((r) => r !== start && r !== stairsRoom && !used.has(r)).sort((a, b) => (b.w * b.h + (Math.abs(b.cx - start.cx) + Math.abs(b.cy - start.cy)) * 2) - (a.w * a.h + (Math.abs(a.cx - start.cx) + Math.abs(a.cy - start.cy)) * 2));
+          if (far[0]) { used.add(far[0]); const c = centerFree(st, far[0]); if (c) return c; }
+        }
         let cands = rooms.filter((r) => r !== start && r !== stairsRoom && !used.has(r));
-        if (kind === 'far') cands = cands.filter((r) => Math.abs(r.cx - start.cx) + Math.abs(r.cy - start.cy) > 14);
-        if (!cands.length) return null;
-        const r = G.pick(R, cands); used.add(r);
-        return centerFree(st, r);
+        if (kind === 'far') { const f = cands.filter((r) => Math.abs(r.cx - start.cx) + Math.abs(r.cy - start.cy) > 14); if (f.length) cands = f; }
+        if (cands.length) { const r = G.pick(R, cands); used.add(r); const c = centerFree(st, r); if (c) return c; }
+        // every room already has something in it: share a room, never lose a story piece
+        const any = G.shuffle(R, rooms.filter((r) => r !== start));
+        for (const r of any) { const f = freeTile(st, r, (x, y) => G.cheb(x, y, P.x, P.y) < 3); if (f.length) return G.pick(R, f); }
+        return null;
       };
-      G.storyPlace(st, R, spotFor);
+      G.campPlace(st, R, spotFor);
+      const ws = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) !== 2);
+      if (ws.length) G.mkObj(st, 'waystone', ws[0][0], ws[0][1]);
     }
 
     // secret rooms (after connectivity-sensitive steps)
@@ -378,7 +387,7 @@
     // enemies
     const depth = st.depth;
     const tier = st.tier || 0;
-    let packs = Math.min(12, 4 + Math.floor(depth * 0.55) + Math.floor(tier / 2));
+    let packs = zdef ? Math.round(rooms.length * 0.6 + depth * 0.25) : Math.min(14, 5 + Math.floor(depth * 0.55) + Math.floor(tier / 2));
     if (mut('crowded')) packs = Math.round(packs * 1.4);
     let eliteChance = depth >= 2 ? Math.min(0.8, 0.15 + depth * 0.035 + 0.08 * tier) : 0;
     if (mut('elite')) eliteChance = Math.min(0.95, eliteChance * 2 + 0.15);
@@ -396,14 +405,14 @@
   // ================================================================ boss floors
   G.BOSS_ORDER = ['regent', 'eye', 'mother', 'colossus', 'tempest'];
   G.bossTypeFor = (depth) => G.BOSS_ORDER[((depth / 5) - 1) % G.BOSS_ORDER.length];
-  function genBoss(st, R) {
+  function genBoss(st, R, forceType) {
     const W = 34, H = 28, m = newMap(W, H);
     st.map = m;
     const arena = { x: 5, y: 3, w: 24, h: 16 };
     for (let y = arena.y; y < arena.y + arena.h; y++) for (let x = arena.x; x < arena.x + arena.w; x++) set(m, x, y, T.FLOOR);
     for (let y = 22; y < 26; y++) for (let x = 14; x < 20; x++) set(m, x, y, T.FLOOR);
     for (let y = arena.y + arena.h; y < 22; y++) { set(m, 16, y, T.FLOOR); set(m, 17, y, T.FLOOR); }
-    const type = G.bossTypeFor(st.depth);
+    const type = forceType || G.bossTypeFor(st.depth);
     const cycle = Math.floor((st.depth / 5 - 1) / G.BOSS_ORDER.length);
     const room = (x, y, w, h) => ({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
     const objs = [];
@@ -456,7 +465,10 @@
     st.floorFlags = {};
     st.enrageAt = 0;
     P.burn = 0; P.root = 0; P.block = 0; P.mark = 0; P.frz = 0; P.poison = 0; P.bleed = 0;
-    if (G.isBossDepth(st.depth)) genBoss(st, R); else genNormal(st, R);
+    const zd = st.mode === 'story' && st.story ? G.ZONES[st.story.zone] : null;
+    if (st.mode === 'story' && st.story && st.story.inHub) G.genHub(st);
+    else if (zd ? zd.boss : G.isBossDepth(st.depth)) genBoss(st, R, zd && zd.boss);
+    else genNormal(st, R);
     G.updateAwake(st);
   };
 })();

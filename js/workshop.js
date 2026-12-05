@@ -14,7 +14,7 @@
     const out = [];
     for (const sl of G.GEAR_SLOTS) if (st.inv.gear[sl]) out.push({ src: 'gear', i: sl });
     for (let i = 0; i < 4; i++) if (st.inv.skills[i]) out.push({ src: 'skill', i });
-    st.inv.bag.forEach((it, i) => { if (it && G.craftFor(it).length) out.push({ src: 'bag', i }); });
+    st.inv.bag.forEach((it, i) => { if (it && G.craftFor(it, st).length) out.push({ src: 'bag', i }); });
     return out;
   }
   function matsBar(st) {
@@ -29,6 +29,7 @@
   UI.openCraft = function (ref, note, sub) {
     const st = UI.st;
     if (!st || st.over) return;
+    if (!G.featureOn(st, 'workshop')) { UI.toast(`工坊尚未解鎖：${G.FEATURES.workshop.how}`, 'mini', 3500); G.A.play('deny'); return; }
     if (UI.inCombat()) { UI.toast('戰鬥中無法使用工坊——先解決眼前的敵人。', 'bad'); G.A.play('deny'); return; }
     $('#menu').style.display = 'none';
     if (!ref) return UI.openCraftPicker(note);
@@ -39,7 +40,7 @@
     h += `<div class="ws"><div class="ws-item tt">${UI.itemHTML(it)}</div><div class="ws-ops">`;
     if (sub) h += sub;
     else {
-      for (const k of G.craftFor(it)) {
+      for (const k of G.craftFor(it, st)) {
         const c = G.CRAFT[k];
         const can = G.craftCan(st, it, k, ref);
         const cost = G.craftCost(st, it, k);
@@ -268,6 +269,7 @@
   UI.openAscend = function () {
     const st = UI.st;
     if (!st || !G.ASCEND[st.origin]) return;
+    if (!G.featureOn(st, 'ascend')) { UI.toast(`昇華尚未解鎖：${G.FEATURES.ascend.how}`, 'mini', 3500); G.A.play('deny'); return; }
     const render = (note) => `<h2>昇華・${esc(G.ORIGINS[st.origin].name)}</h2><p class="sub">可用點數 <b class="gold">${st.ascPts || 0}</b>・已投入 ${G.ascSpent(st)} / ${G.ascTreeCost(st.origin) - 2 * G.ASC_KEY_COST}　——　點數來自首領（每名 ${G.ASC_BOSS_PTS} 點）。第 r 階花費 r 點；◆ 終極節點整局只能選一個。取消一階需要手上有同樣多的未用點數，且那一階的投入會作廢。</p>${note ? `<div class="ws-note">${note}</div>` : ''}${UI.ascTreeHTML(st.origin, st)}<div class="btns"><button data-act="close" class="primary">完成</button></div>`;
     const handler = (act, el) => {
       if (act === 'asc') { if (G.ascTake(st, el.dataset.id)) { G.A.play('levelup'); UI.saveRun(); UI.renderSide(); } }
