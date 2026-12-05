@@ -57,11 +57,24 @@
   G.inSanctuary = (st, x, y) => st.ents.some((o) => o.type === 'beacon' && o.lit && !o.dead && G.cheb(o.x, o.y, x, y) <= 3);
   G.wardActive = (st) => st.ents.some((o) => o.type === 'wardstone' && !o.dead);
   G.hubKnown = (st, act) => !!(S(st).hubKnown && S(st).hubKnown[act]);
+  G.RESERVE_MAX = 150;
+  // oil beyond what the lamp holds goes into a spare flask, poured in automatically when the flame runs low
   G.addOil = function (st, n) {
     if (!st.lamp) return 0;
-    const before = st.lamp.oil;
-    st.lamp.oil = Math.min(st.lamp.max, st.lamp.oil + n);
-    return st.lamp.oil - before;
+    const L = st.lamp, before = L.oil;
+    L.oil = Math.min(L.max, L.oil + n);
+    const over = n - (L.oil - before);
+    if (over > 0) L.res = Math.min(G.RESERVE_MAX, (L.res || 0) + over);
+    return n;
+  };
+  // the dead leak a little of the fire they stole: every kill feeds the lamp
+  G.emberOf = function (st, e) {
+    if (e.phantom || e.type === 'watcher') return 0;
+    const d = G.edef(e);
+    if (d.boss) return 0;
+    let n = 2 + (d.tier || 1) + (e.elite && e.elite.length ? 4 : 0) + (e.rare ? 8 : 0) + (e.hunter ? 2 : 0);
+    if (d.small) n = 1;
+    return n;
   };
 
   // vision follows the lamp
@@ -107,6 +120,7 @@
         if (lv1 >= 2) G.emit('text', { x: G.P(st).x, y: G.P(st).y, t: G.DREAD_NAMES[lv1], c: G.DREAD_COL[lv1] });
       }
     }
+    if (st.dread >= 90 && n > 0 && st.sup && st.sup.incense > 0 && !G.PREVIEW) { G.useIncense(st); G.log(st, '你在崩潰的前一刻，顫抖著點燃了一根鎮魂香。', 'event'); }
     if (st.dread >= 100) G.breakdown(st);
   };
   G.breakdown = function (st) {
@@ -164,8 +178,18 @@
       st.lamp.acc -= w;
       const before = st.lamp.oil;
       st.lamp.oil = Math.max(0, st.lamp.oil - w);
-      if (before > 0 && st.lamp.oil <= 0) { G.log(st, '燈熄了。黑暗像水一樣湧上來。', 'bad'); G.emit('lampout', {}); }
+      if (before > 0 && st.lamp.oil <= 0 && !(st.lamp.res > 0) && !((st.dread || 0) < 85 && st.turn >= (st.burnT || 0))) { G.log(st, '燈熄了。黑暗像水一樣湧上來。', 'bad'); G.emit('lampout', {}); }
       else if (before >= 40 && st.lamp.oil < 40) G.log(st, '燈油快見底了。火光縮成了一小圈。', 'warn');
+    }
+    const Lm = st.lamp;
+    if (safe && Lm.oil < Lm.max * 0.6) Lm.oil = Math.min(Math.ceil(Lm.max * 0.6), Lm.oil + 2);
+    if (Lm.oil < 40 && Lm.res > 0) { const n = Math.min(Lm.res, Lm.max - Lm.oil); Lm.res -= n; Lm.oil += n; G.log(st, `你把備用油壺倒進燈裡（+${n}）。`, 'event'); }
+    if (Lm.oil <= 0 && (st.dread || 0) < 85 && st.turn >= (st.burnT || 0)) {
+      st.burnT = st.turn + 25;
+      Lm.oil = 30;
+      G.log(st, '燈熄滅的瞬間，你手背上的刻印燒了起來——它燒掉了一點你的理智，換來一小團火。（燈油 +30，恐懼 +15）', 'omen');
+      G.emit('text', { x: P.x, y: P.y, t: '刻印燃燒', c: '#ff9060' });
+      G.addDread(st, 15);
     }
     if (G.lampR(st) !== L0) G.updateAwake(st);
     // ---- dread
@@ -347,6 +371,7 @@
     const was = e.dead;
     kill0(st, e, src);
     if (was || !e.dead || st.mode !== 'story') return;
+    if (e.kind === 'obj' && (e.type === 'brazier' || e.type === 'barrel') && st.lamp && zoneOf(st)) { const n = e.type === 'brazier' ? 20 : 8; G.addOil(st, n); G.emit('text', { x: e.x, y: e.y, t: `+${n} 燈油`, c: '#ffc060' }); }
     if (e.kind === 'obj' && e.type === 'wardstone') {
       const left = st.ents.filter((o) => o.type === 'wardstone' && !o.dead).length;
       G.log(st, left ? `錨石碎了。還剩 ${left} 塊。` : '最後一塊錨石碎了。守護者身上的鎖鏈斷開——它現在殺得死了。', left ? 'event' : 'good');
@@ -357,7 +382,7 @@
     if (e.qdrop) G.dropItem(st, e.x, e.y, e.qdrop);
     if (e.type === 'watcher') { G.addDread(st, -25); G.log(st, '凝視者倒下了。它的眼睛到最後都沒有閉上。', 'good'); G.dropItem(st, e.x, e.y, G.genItem(st, { rarity: 2 })); }
     else if (!G.hasScar(st, 'numb')) G.addDread(st, e.rare ? -4 : -0.6);
-    if (st.lamp && G.chance(st, e.hunter ? 0.12 : 0.05)) G.dropItem(st, e.x, e.y, G.mkOil(st, 25));
+    if (st.lamp && zoneOf(st)) { const n = G.emberOf(st, e); if (n) { G.addOil(st, n); G.emit('text', { x: e.x, y: e.y - 0.4, t: `+${n} 油`, c: '#ffb050' }); } }
   };
   const hit0 = G.enemyHit;
   G.enemyHit = function (st, src, t, dmg, fx, dir) {
@@ -387,10 +412,10 @@
       if (g.x !== P.x || g.y !== P.y) continue;
       if (g.item.kind === 'oil') {
         if (!st.lamp) { st.ground.splice(i, 1); continue; }
-        if (st.lamp.oil >= st.lamp.max) { G.log(st, '燈已經是滿的。', 'warn'); held.push(st.ground.splice(i, 1)[0]); continue; }
+        if (st.lamp.oil >= st.lamp.max && (st.lamp.res || 0) >= G.RESERVE_MAX) { held.push(st.ground.splice(i, 1)[0]); continue; }
         const got = G.addOil(st, g.item.n);
         st.ground.splice(i, 1);
-        G.log(st, `補充了 ${got} 燈油。`, 'good');
+        G.log(st, st.lamp.oil >= st.lamp.max ? `燈是滿的，多的燈油裝進了備用油壺（${st.lamp.res}）。` : `補充了 ${got} 燈油。`, 'good');
         G.emit('pickup', { x: P.x, y: P.y, r: 1 });
         G.emit('text', { x: P.x, y: P.y, t: `+${got} 燈油`, c: '#ffc060' });
         continue;

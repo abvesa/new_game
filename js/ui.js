@@ -246,7 +246,7 @@
         <span class="chip undo" data-tip="txt:${encodeURIComponent('回溯（R）：倒轉回上一回合。每層有限次數。')}">回溯 ${st.undo}</span>
         <span class="chip gold">金幣 ${st.gold}</span>
         <span class="chip fx" data-tip="effects">效果</span>
-      </div></div></div>${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
+      </div></div></div>${UI.vitalsHTML ? UI.vitalsHTML(st) : ''}${statusLine(P)}${st.momentum ? `<div class="dim">動能 +${st.momentum}</div>` : ''}
     </div>`;
     h += `<div class="sec"><h4>技能 <small>${UI.mobile ? '點擊查看詳情・在下方技能列施放' : '按 1–4 瞄準，再點擊施放'}</small></h4>`;
     st.inv.skills.forEach((t, i) => {
@@ -796,6 +796,7 @@
         <button data-s="codex">圖鑑 <small>${found} / ${total}</small></button>
         <button data-s="help">遊戲說明</button>
         <button data-s="settings">音效設定</button>
+        <button data-s="reset" class="resetbtn">清除存檔 <small>從頭開始</small></button>
       </div>
       <div class="dim tapnote">（點擊任意處啟用音效）</div>
       <div class="meta-line">最深紀錄：第 ${m.best.depth || 0} 層・冒險次數 ${m.runs}・凱旋 ${m.wins}</div>
@@ -815,7 +816,7 @@
     m.tier = Math.min(m.tier || 0, m.tierMax || 0);
     let h = `<div class="panel-screen"><h2>選擇你的起源</h2>${UI.newMode === 'story' ? '<p class="sub" style="text-align:center">故事模式：四幕的漫長旅程。你的起源決定你的戰鬥方式——故事，由你的選擇決定。</p>' : ''}`;
     if (UI.newMode !== 'story') h += `<div class="tiers"><div class="tlabel">深淵階級</div>`;
-    for (let t = 0; t <= (m.tierMax || 0) + 1; t++) h += `<button data-s="tier" data-t="${t}" class="${t === m.tier ? 'on' : ''}" ${t > (m.tierMax || 0) ? 'disabled' : ''}>${t === 0 ? '標準' : G.roman(t)}</button>`;
+    if (UI.newMode !== 'story') for (let t = 0; t <= (m.tierMax || 0) + 1; t++) h += `<button data-s="tier" data-t="${t}" class="${t === m.tier ? 'on' : ''}" ${t > (m.tierMax || 0) ? 'disabled' : ''}>${t === 0 ? '標準' : G.roman(t)}</button>`;
     if (UI.newMode !== 'story') h += `<div class="tdesc">${esc(G.TIER_INFO(m.tier))}${(m.tierMax || 0) < 20 ? `<span class="dim">　在階級 ${(m.tierMax ? G.roman(m.tierMax) : '標準')} 擊敗第 10 層首領，解鎖下一階。</span>` : ''}</div></div>`;
     h += '<div class="cards">';
     for (const k in G.ORIGINS) {
@@ -1174,7 +1175,8 @@
       else if (s === 'daily') UI.showOrigins(true);
       else if (s === 'origin') UI.startRun(el.dataset.o, (Date.now() ^ (Math.random() * 1e9)) >>> 0);
       else if (s === 'tree') { e.stopPropagation(); UI.openModal(`<h2>昇華・${esc(G.ORIGINS[el.dataset.o].name)}</h2><p class="sub">冒險開始時有 1 點，之後每擊敗一名首領獲得 2 點。第 r 階花費 r 點，◆ 終極節點整局只能選一個。</p>${UI.ascTreeHTML(el.dataset.o, null)}<div class="btns"><button data-act="close" class="primary">關閉</button></div>`, () => {}, { wide: true }); return; }
-      else if (s === 'tier') { UI.meta.tier = +el.dataset.t; UI.saveMeta(); UI.showOrigins(false); }
+      else if (s === 'tier') { UI.meta.tier = +el.dataset.t; UI.saveMeta(); UI.showOrigins(false, UI.newMode); }
+      else if (s === 'reset') UI.openReset();
       else if (s === 'sanctum') UI.showSanctum();
       else if (s === 'codex') UI.showCodex();
       else if (s === 'ctab') UI.showCodex(el.dataset.t);

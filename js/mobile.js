@@ -33,7 +33,7 @@
     top.innerHTML = `<div class="m-orb"><canvas class="orbcv" width="96" height="96"></canvas><span>${P.hp}<small>/${P.mhp}</small></span></div>
       <div class="m-info"><div class="m-l1">${st.mode === 'story' ? `<b>${esc(UI.placeName(st))}</b>` : `<b>第 ${st.depth} 層</b> <span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span>`}${st.tier ? ` <span class="tierc">${G.roman(st.tier)}</span>` : ''}${st.mutators.length ? ` <span class="m-mut" data-tip="txt:${encodeURIComponent(st.mutators.map((m) => G.MUTATORS[m].name + '：' + G.MUTATORS[m].desc).join('\n'))}">變異×${st.mutators.length}</span>` : ''}</div>
       <div class="m-l2"><span class="c-fl">血瓶 ${st.flask.charges}/${st.flask.max}<small>·${st.flask.prog}/${need}</small></span><span class="c-un">回溯 ${st.undo}</span><span class="c-go">金 ${st.gold}</span>${P.block ? `<span class="c-bl">格擋 ${P.block}</span>` : ''}</div>
-      ${st.story && st.story.obj ? `<div class="m-obj" data-m="journal">◈ ${esc(st.story.obj)}</div>` : ''}${statusMini(P)}</div>
+      ${UI.vitalsHTML ? UI.vitalsHTML(st, true) : ''}${st.story && st.story.obj ? `<div class="m-obj" data-m="journal">◈ ${esc(st.story.obj)}</div>` : ''}${statusMini(P)}</div>
       <button class="m-menu ${st.ascPts ? 'glow' : ''}" data-m="menu" aria-label="選單">☰</button>`;
     const last = st.log[st.log.length - 1];
     let h = `<div class="m-ticker ${last ? 'lc-' + last.c : ''}">${last ? esc(last.m) : ''}</div><div class="m-skills">`;
