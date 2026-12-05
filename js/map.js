@@ -362,6 +362,14 @@
     if (zdef && G.campPlace) {
       const used = new Set(roleOf.keys());
       const spotFor = (kind) => {
+        if (kind === 'loose') { const rs = G.shuffle(R, rooms.filter((r) => r !== start)); for (const r of rs) { const f = freeTile(st, r, (x, y) => G.TERR[get(m, x, y)].hazard || st.ground.some((g) => g.x === x && g.y === y)); if (f.length) return G.pick(R, f); } return null; }
+        if (kind === 'exit') { const f = freeTile(st, stairsRoom, (x, y) => G.cheb(x, y, stairsRoom.cx, stairsRoom.cy) < 2 || G.TERR[get(m, x, y)].hazard); if (f.length) return G.pick(R, f); kind = 'any'; }
+        if (kind === 'start') { const f = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) < 1 || G.cheb(x, y, P.x, P.y) > 2); if (f.length) return G.pick(R, f); kind = 'near'; }
+        if (kind === 'mid') {
+          const c = rooms.filter((r) => r !== start && r !== stairsRoom && !used.has(r)).map((r) => [r, dist0[r.cy * W + r.cx]]).filter(([, d]) => d > 0).sort((a, b) => a[1] - b[1]);
+          if (c.length) { const r = c[Math.floor(c.length * 0.45)][0]; used.add(r); const cc = centerFree(st, r); if (cc) return cc; }
+          kind = 'any';
+        }
         if (kind === 'near') { const s = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) < 2 || G.cheb(x, y, P.x, P.y) > 4); return s.length ? G.pick(R, s) : null; }
         if (kind === 'landmark') {
           const far = rooms.filter((r) => r !== start && r !== stairsRoom && !used.has(r)).sort((a, b) => (b.w * b.h + (Math.abs(b.cx - start.cx) + Math.abs(b.cy - start.cy)) * 2) - (a.w * a.h + (Math.abs(a.cx - start.cx) + Math.abs(a.cy - start.cy)) * 2));
@@ -375,9 +383,9 @@
         for (const r of any) { const f = freeTile(st, r, (x, y) => G.cheb(x, y, P.x, P.y) < 3); if (f.length) return G.pick(R, f); }
         return null;
       };
-      G.campPlace(st, R, spotFor);
-      const ws = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) !== 2);
-      if (ws.length) G.mkObj(st, 'waystone', ws[0][0], ws[0][1]);
+      const up = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) !== 1);
+      if (up.length) G.mkObj(st, 'upstair', up[0][0], up[0][1]);
+      G.campPlace(st, R, spotFor, { rooms, start, stairsRoom, used });
     }
 
     // secret rooms (after connectivity-sensitive steps)
@@ -387,13 +395,13 @@
     // enemies
     const depth = st.depth;
     const tier = st.tier || 0;
-    let packs = zdef ? Math.round(rooms.length * 0.6 + depth * 0.25) : Math.min(14, 5 + Math.floor(depth * 0.55) + Math.floor(tier / 2));
+    let packs = zdef ? Math.round(rooms.length * 0.9 + depth * 0.3) : Math.min(14, 5 + Math.floor(depth * 0.55) + Math.floor(tier / 2));
     if (mut('crowded')) packs = Math.round(packs * 1.4);
     let eliteChance = depth >= 2 ? Math.min(0.8, 0.15 + depth * 0.035 + 0.08 * tier) : 0;
     if (mut('elite')) eliteChance = Math.min(0.95, eliteChance * 2 + 0.15);
     if (mut('arcane')) eliteChance = Math.min(0.95, eliteChance + 0.25);
     const rareChance = depth >= 4 ? Math.min(0.4, 0.06 + depth * 0.012 + 0.05 * tier) : 0;
-    const budget = Math.min(10, 2 + Math.floor(depth * 0.65) + Math.floor(tier / 2));
+    const budget = zdef ? Math.min(12, 3 + Math.floor(depth * 0.6)) : Math.min(10, 2 + Math.floor(depth * 0.65) + Math.floor(tier / 2));
     const combatRooms = rooms.filter((r) => !calm(r));
     const order = G.shuffle(R, combatRooms.slice());
     order.sort((a, b) => ((roleOf.get(b) === 'chest' || roleOf.get(b) === 'armory' || roleOf.get(b) === 'cage') ? 1 : 0) - ((roleOf.get(a) === 'chest' || roleOf.get(a) === 'armory' || roleOf.get(a) === 'cage') ? 1 : 0));
@@ -416,7 +424,7 @@
     const cycle = Math.floor((st.depth / 5 - 1) / G.BOSS_ORDER.length);
     const room = (x, y, w, h) => ({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1) });
     const objs = [];
-    if (type === 'regent') {
+    if (type === 'regent' || type === 'patriarch') {
       for (const [x, y] of [[10, 7], [23, 7], [10, 14], [23, 14], [13, 11], [20, 11]]) set(m, x, y, T.WALL);
       blob(R, m, room(6, 4, 5, 4), 10, T.GRASS); blob(R, m, room(23, 14, 5, 4), 10, T.GRASS);
       blob(R, m, room(22, 4, 6, 3), 6, T.OIL);
@@ -448,9 +456,10 @@
     P.x = 16; P.y = 23;
     set(m, 16, 8, T.FLOOR);
     for (const [k, x, y] of objs) if (G.floorLike(get(m, x, y)) && !G.entAt(st, x, y)) G.mkObj(st, k, x, y);
-    const nEl = Math.min(4, cycle + Math.floor((st.tier || 0) / 2));
+    const zact = st.mode === 'story' && st.story && G.ZONES[st.story.zone] ? G.ZONES[st.story.zone].act : 0;
+    const nEl = zact ? (zact >= 4 ? 2 : zact >= 2 ? 1 : 0) : Math.min(4, cycle + Math.floor((st.tier || 0) / 2));
     const els = nEl > 0 ? G.rollElites(R, st, type).slice(0, nEl) : [];
-    const boss = G.mkEnemy(st, R, type, 16, 8, { pack: 99, hpMul: 1.25 + 0.15 * cycle, bonusDmg: cycle });
+    const boss = G.mkEnemy(st, R, type, 16, 8, { pack: 99, hpMul: zact ? 1.6 : 1.25 + 0.15 * cycle, bonusDmg: zact >= 3 ? 1 : cycle });
     if (els.length) { boss.elite = els; if (els.indexOf('shielded') >= 0) boss.block = 6; }
     if (G.storyBossSetup) G.storyBossSetup(st, boss);
     if (st.mutators.indexOf('hunt') >= 0) boss.awake = true;

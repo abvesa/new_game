@@ -120,6 +120,7 @@
     eye: { name: '深淵之眼', glyph: 'Θ', color: '#ff5f70', hp: 34, dmg: 3, ai: 'eye', boss: true, flying: true, desc: '首領。漂浮的巨眼。循環施展：扇形貫穿光束 → 對你周圍 3x3 降下火雨並召喚小鬼 → 瞬移。' },
     mother: { name: '沼澤之母', glyph: 'M', color: '#6ad6a6', hp: 40, dmg: 3, ai: 'mother', boss: true, desc: '首領。腐沼的母體。循環施展：酸液十字（留下積水）→ 產下軟泥 → 翻滾輾壓周圍 8 格。' },
     colossus: { name: '熔岩巨像', glyph: 'Ω', color: '#ff8040', hp: 44, dmg: 4, ai: 'colossus', boss: true, fireImmune: true, desc: '首領。免疫火焰。循環施展：衝鋒或重踏 → 熔岩噴發（標記多處落點）→ 召喚火焰小鬼。冰霜能讓它的落點熔岩冷卻。' },
+    patriarch: { name: '灰燼宗主', glyph: 'A', color: '#f0d890', hp: 46, dmg: 4, ai: 'patriarch', boss: true, fireImmune: true, desc: '首領。免疫火焰。循環施展：灰燼審判（3x3 火雨，後期十字延伸）→ 召喚狂信者並逼近 → 橫掃面前 3 格，或十字（後期八方向）灰焰。' },
     tempest: { name: '雷霆典獄長', glyph: 'Ψ', color: '#f8ec80', hp: 40, dmg: 3, ai: 'tempest', boss: true, desc: '首領。循環施展：落雷標記（兩回合後劈下並傳導）→ 磁暴吸引所有單位 → 十字（後期八方向）貫穿雷擊。注意腳下的金屬與水。' },
   };
   G.ALLIES = {

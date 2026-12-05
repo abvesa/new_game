@@ -429,6 +429,7 @@
       ctx.save();
       ctx.translate(X, Y + hop + fly + (boss ? -ts * 0.12 : 0));
       if (!e.awake && e.kind === 'enemy') ctx.globalAlpha *= 0.8;
+      if (e.phantom && G.dreadLv(st) < 3) ctx.globalAlpha *= 0.82 + 0.18 * Math.sin(time * 17 + e.id);
       ctx.scale(fx * sc * (1 + squash), sc * (1 - squash));
       spr(ctx, { t: time + e.id * 0.37, step: ph, atk, flip: fx < 0, danger: !!(e.intent && e.intent.self), charging: !!(e.intent && (e.intent.delay || e.intent.k === 'pull')), rage: d.rage && e.hp * 2 <= e.mhp });
       ctx.restore();
@@ -436,6 +437,8 @@
       ctx.fillStyle = '#1a1420'; ctx.beginPath(); ctx.arc(X, Y, rad, 0, 7); ctx.fill();
       ctx.fillStyle = d.color; ctx.font = `bold ${Math.round(rad * 1.3)}px Georgia`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.glyph || '?', X, Y);
     }
+    if (isP && st.carry) { const im = G.SPR.iconImg(st.carry); if (im) ctx.drawImage(im, X - ts * 0.28, Y - ts * 1.05 + Math.sin(time * 3) * ts * 0.03, ts * 0.56, ts * 0.56); }
+    if (e.type === 'watcher' && e.gazed) { ctx.fillStyle = 'rgba(255,60,90,0.8)'; ctx.font = `bold ${Math.max(10, ts * 0.22)}px serif`; ctx.textAlign = 'center'; ctx.fillText('凝視中', X, Y - ts * 0.75); }
     // status overlays on the body
     const bodyY = Y - rad * 0.3 + hop + fly;
     if (e.frz) {
@@ -648,6 +651,29 @@
       ctx.beginPath(); ctx.arc(X, Y, ts * 0.3, 0, 7); ctx.stroke();
       ctx.beginPath(); for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3 + time * 0.6; const px = X + Math.cos(a) * ts * 0.3, py = Y + Math.sin(a) * ts * 0.3; if (j) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.closePath(); ctx.stroke();
       ctx.fillStyle = G.skillColor(tr.s); ctx.beginPath(); ctx.arc(X, Y, 3, 0, 7); ctx.fill();
+    }
+    if (st.plates) for (const [x, y] of st.plates) {
+      if (!m.seen[y * m.w + x]) continue;
+      const X = sx(x), Y = sy(y), o = G.entAt(st, x, y), on = o && o.type === 'boulder';
+      ctx.fillStyle = on ? 'rgba(242,210,86,0.35)' : 'rgba(30,24,36,0.85)'; ctx.fillRect(X - ts * 0.4, Y - ts * 0.4, ts * 0.8, ts * 0.8);
+      ctx.strokeStyle = on ? '#f2d256' : `rgba(242,210,86,${0.45 + 0.3 * Math.sin(time * 3 + x)})`; ctx.lineWidth = 2; ctx.strokeRect(X - ts * 0.4, Y - ts * 0.4, ts * 0.8, ts * 0.8);
+      ctx.strokeRect(X - ts * 0.24, Y - ts * 0.24, ts * 0.48, ts * 0.48);
+    }
+    for (const o of st.ents) {
+      if (o.dead || o.kind !== 'obj') continue;
+      if (o.type === 'beacon' && o.lit && m.seen[o.y * m.w + o.x]) {
+        const X = sx(o.x), Y = sy(o.y);
+        ctx.strokeStyle = `rgba(255,176,80,${0.18 + 0.08 * Math.sin(time * 2 + o.id)})`; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+        ctx.strokeRect(X - ts * 3.5, Y - ts * 3.5, ts * 7, ts * 7); ctx.setLineDash([]);
+      }
+      if (o.type === 'wardstone' && vis[o.y * m.w + o.x]) {
+        for (const w of st.ents) {
+          if (!w.warded || w.dead || !vis[w.y * m.w + w.x]) continue;
+          const a = R.anim[w.id] || w;
+          ctx.strokeStyle = `rgba(200,144,255,${0.35 + 0.25 * Math.sin(time * 5 + o.id)})`; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
+          ctx.beginPath(); ctx.moveTo(sx(o.x), sy(o.y) - ts * 0.1); ctx.lineTo(sx(a.x), sy(a.y) - ts * 0.1); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
     }
     for (const g of st.ground) {
       const i = g.y * m.w + g.x;
@@ -955,6 +981,8 @@
       const a = R.anim[e.id] || e;
       if (e.kind === 'obj') {
         if (e.type === 'brazier') lights.push([a.x, a.y, 3 * flick, 1, '#ff9040', 0.2]);
+        else if (e.type === 'beacon') lights.push([a.x, a.y, (e.lit ? 4.4 : 0.9) * flick, e.lit ? 1 : 0.4, '#ffa040', e.lit ? 0.22 : 0.05]);
+        else if (e.type === 'wardstone') lights.push([a.x, a.y, 1.4, 0.6, '#c890ff', 0.16]);
         else if (e.type === 'tesla' && !e.cd) lights.push([a.x, a.y, 1.8, 0.7, '#f4e870', 0.15]);
         else if ((e.type === 'fountain' || e.type === 'shrine') && !e.used) lights.push([a.x, a.y, 2, 0.7, e.type === 'fountain' ? '#80c0ff' : '#9ae4ff', 0.15]);
         else if (e.type === 'chest') lights.push([a.x, a.y, 1.3, 0.5, '#e8b850', 0.1]);
@@ -973,7 +1001,8 @@
       const k = l.life / l.max;
       lights.push([l.x, l.y, l.r * (0.6 + 0.4 * k), k, l.c, 0.3 * k]);
     }
-    const dark = (st.story && st.story.inHub) ? 0.28 : Math.min(0.9, (DARK[st.biome] || 0.6) + Math.min(0.08, st.depth * 0.004) + (st.mutators.indexOf('dark') >= 0 ? 0.18 : 0));
+    const zd = G.zoneOf && G.zoneOf(st);
+    const dark = (st.story && st.story.inHub) ? 0.28 : Math.min(0.94, (DARK[st.biome] || 0.6) + Math.min(0.08, st.depth * 0.004) + (st.mutators.indexOf('dark') >= 0 ? 0.18 : 0) + (zd ? 0.06 + (zd.dark ? 0.1 : 0) + (st.lamp && st.lamp.oil <= 0 ? 0.08 : 0) : 0));
     lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, W, H);
@@ -1006,6 +1035,25 @@
       rg.addColorStop(0, 'rgba(120,0,0,0)'); rg.addColorStop(1, `rgba(150,0,10,${(0.25 + 0.35 * beat) * (1 - low / 0.35 * 0.5)})`);
       ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
     }
+    // dread: the edges of the world go purple, then start to move
+    const dr = zd ? (st.dread || 0) / 100 : 0;
+    if (dr > 0.2) {
+      const k = (dr - 0.2) / 0.8, br = 0.5 + 0.5 * Math.sin(time * (1.2 + k * 2));
+      const dg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.36 - 0.12 * k), W / 2, H / 2, Math.max(W, H) * 0.7);
+      dg.addColorStop(0, 'rgba(40,0,60,0)'); dg.addColorStop(1, `rgba(${40 + 60 * k},0,${60 + 30 * k},${0.15 + 0.35 * k * (0.7 + 0.3 * br)})`);
+      ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H);
+      if (dr >= 0.75) {
+        R.eyesT = (R.eyesT || 0) - dt;
+        if (R.eyesT <= 0) { R.eyesT = 0.6 + Math.random() * 2.5; R.eyes = { x: Math.random() < 0.5 ? W * (0.05 + Math.random() * 0.15) : W * (0.8 + Math.random() * 0.15), y: H * (0.15 + Math.random() * 0.7), life: 0.5 + Math.random() * 0.6 }; }
+        const ey = R.eyes;
+        if (ey && ey.life > 0) {
+          ey.life -= dt;
+          const al = Math.min(1, ey.life * 2) * 0.7;
+          for (const ox of [-7, 7]) { ctx.fillStyle = `rgba(255,${60 + Math.random() * 40},90,${al})`; ctx.beginPath(); ctx.ellipse(ey.x + ox, ey.y, 3.5, 2, 0, 0, 7); ctx.fill(); }
+        }
+      }
+    }
+    if (st.collapse) { const g2 = ctx.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, 'rgba(120,40,20,0.18)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H); }
   }
 
   function drawMinimap(st, vis, big) {

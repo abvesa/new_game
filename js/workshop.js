@@ -161,9 +161,11 @@
 
   // ---------------------------------------------------------------- merchant (items, currency, gambling, services)
   const GAMBLE = [['weapon', '武器'], ['armor', '護甲'], ['helm', '頭盔'], ['gloves', '手套'], ['boots', '靴子'], ['amulet', '護符'], ['ring', '戒指'], ['tablet', '技能石板']];
-  UI.gamblePrice = (st) => 40 + st.depth * 5 + (st.tier || 0) * 10;
+  UI.gamblePrice = (st) => Math.round((40 + st.depth * 5 + (st.tier || 0) * 10) * (st.mode === 'story' && st.story ? Math.pow(1.35, st.story.gambles || 0) : 1));
+  const gambleKinds = (st) => st.mode === 'story' ? GAMBLE.filter(([k]) => k !== 'tablet') : GAMBLE;
   UI.openMerchant = function (o) {
     const st = UI.st;
+    if (o.shopKey && st.story && st.story.shops && st.story.shops[o.shopKey]) o.stock = st.story.shops[o.shopKey].stock;
     if (!o.mstock) {
       const R = { rng: G.hash(st.seed, o.id * 31 + st.depth, 777) };
       const keys = G.shuffle(R, G.MAT_ORDER.slice()).slice(0, 6);
@@ -178,7 +180,7 @@
       h += '</div><h3>通貨</h3><div class="shop">';
       o.mstock.forEach((m, i) => { h += `<div class="sitem" data-tip="mat:${m.k}"><img class="ws-ic" src="${G.SPR.matIcon(m.k)}"><span style="color:${G.MATS[m.k].color}">${esc(G.MATS[m.k].name)}</span><small>庫存 ${m.n}</small><button data-act="mat" data-i="${i}" ${m.n <= 0 || st.gold < m.p ? 'disabled' : ''}>${m.p} 金</button></div>`; });
       h += `</div><h3>賭博 <small class="dim">${UI.gamblePrice(st)} 金：隨機一件該部位的物品（物品等級 +3，稀有度提高）</small></h3><div class="gamble">`;
-      for (const [k, n] of GAMBLE) h += `<button data-act="gamble" data-k="${k}" ${st.gold < UI.gamblePrice(st) || G.bagFree(st) < 0 ? 'disabled' : ''}>${n}</button>`;
+      for (const [k, n] of gambleKinds(st)) h += `<button data-act="gamble" data-k="${k}" ${st.gold < UI.gamblePrice(st) || G.bagFree(st) < 0 ? 'disabled' : ''}>${n}</button>`;
       h += '</div><h3>服務</h3><div class="shop">';
       const svc = UI.services(o);
       svc.forEach((s, i) => { h += `<div class="sitem"><span>${esc(s.t)}</span><button data-act="svc" data-i="${i}" ${st.gold < s.p || s.ok === false ? 'disabled' : ''}>${s.p} 金</button></div>`; });
@@ -201,6 +203,7 @@
         const fi = G.bagFree(st), p = UI.gamblePrice(st);
         if (fi < 0 || st.gold < p) return;
         st.gold -= p;
+        if (st.mode === 'story' && st.story) st.story.gambles = (st.story.gambles || 0) + 1;
         const it = G.genItem(st, { kind: el.dataset.k, bonus: st.lootBonus + 3, ilvl: st.depth + 3 + 2 * (st.tier || 0) });
         st.inv.bag[fi] = it; G.discoverItem(it);
         G.log(st, `賭博得到：${it.kind === 'tablet' ? G.coreName(it) + '石板' : it.name}`, 'r' + it.rarity);
@@ -225,8 +228,19 @@
       { t: `治療（回復 ${Math.ceil(P.mhp * 0.4)} 生命）`, p: 20 + st.depth * 3, ok: P.hp < P.mhp, run: () => { G.heal(st, P, Math.ceil(P.mhp * 0.4)); } },
       { t: '購買回溯沙（本層回溯 +1）', p: 80 + (o.svc.undo || 0) * 60, ok: st.mutators.indexOf('cursed') < 0, run: () => { st.undo++; o.svc.undo = (o.svc.undo || 0) + 1; } },
       { t: '購買灰燼 ×10', p: 30 + st.depth, run: () => { st.mats.ash = (st.mats.ash || 0) + 10; } },
-      { t: '重新進貨', p: 30, run: () => { o.stock = G.genStock(st); o.mstock = null; UI.openMerchant(o); } },
     ];
+    if (st.mode !== 'story') out.push({ t: '重新進貨', p: 30, run: () => { o.stock = G.genStock(st); o.mstock = null; UI.openMerchant(o); } });
+    else if (st.lamp) {
+      const s = st.story, act = G.campAct(st), shop = o.shopKey && s.shops && s.shops[o.shopKey];
+      if (!s.inHub) out.push({ t: '燈油 +100', p: 30 + st.depth * 2, ok: st.lamp.oil < st.lamp.max, run: () => { G.addOil(st, 100); } });
+      out.push({ t: '鎮魂香（恐懼 -35）', p: 50 + act * 15, run: () => { st.sup.incense = (st.sup.incense || 0) + 1; } });
+      if (shop) out.push({ t: `歸途燭（本次補貨剩 ${shop.candle || 0}）`, p: 140 + act * 50, ok: (shop.candle || 0) > 0, run: () => { shop.candle--; st.sup.candle = (st.sup.candle || 0) + 1; } });
+      if (s.inHub) {
+        const lv = st.lamp.lv || 0;
+        if (st.lamp.max >= 300 && lv < 4) out.push({ t: `改良提燈（燈油上限 +60，第 ${lv + 1}/4 次）`, p: 120 + lv * 90, run: () => { st.lamp.lv = lv + 1; st.lamp.max += 60; st.lamp.oil = st.lamp.max; } });
+        for (const k of st.scars || []) out.push({ t: `治療傷痕【${G.SCARS[k].name}】`, p: 110 + act * 45, run: () => { st.scars.splice(st.scars.indexOf(k), 1); G.recalc(st); G.log(st, `傷痕【${G.SCARS[k].name}】癒合了。`, 'good'); } });
+      }
+    }
     st.inv.skills.forEach((t) => {
       if (t && t.sockets.length < 5) out.push({ t: `為【${G.coreName(t)}】鑿一個插槽`, p: 60 + t.sockets.length * 35, ok: !o.svc['sock' + t.uid], run: () => { t.sockets.push(null); t.slv = t.slv || []; t.sxp = t.sxp || []; t.slv.push(1); t.sxp.push(0); o.svc['sock' + t.uid] = 1; } });
     });

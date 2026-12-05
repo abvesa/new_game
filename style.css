@@ -502,3 +502,31 @@ body.mobile #hud .hobj { display: none; }
 .note .sc-text { background: linear-gradient(180deg, #1c160e, #14100a); border: 1px solid #3a2e1e; padding: 14px 18px; border-radius: 3px; color: #e0d0b0; }
 .jr-where { margin-bottom: 6px; font-size: 12px; }
 body.mobile .tv-z { min-width: 46%; flex: 1 1 46%; }
+
+/* ---------------------------------------------------------------- the descent: lamp, dread, scars, carrying */
+#lampw { position: absolute; left: 10px; bottom: 46px; width: 200px; background: linear-gradient(180deg, rgba(16,11,18,.9), rgba(8,6,10,.92)); border: 1px solid #3a2c3a; border-radius: 4px; padding: 6px 8px; font-size: 12px; z-index: 4; box-shadow: 0 0 18px rgba(0,0,0,.6); pointer-events: auto; }
+#lampw.mad { animation: madness 2.4s infinite; border-color: #7a2040; }
+@keyframes madness { 0%, 100% { transform: translate(0, 0); } 23% { transform: translate(.6px, -.4px); } 47% { transform: translate(-.5px, .3px); } 71% { transform: translate(.3px, .6px); } }
+#lampw .lw-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; cursor: help; }
+#lampw .lw-row b { min-width: 30px; text-align: right; font-family: var(--serif); }
+#lampw .lw-row small { color: #7a7080; min-width: 26px; }
+#lampw .lw-ic { width: 16px; text-align: center; color: #ffc860; text-shadow: 0 0 6px #ff9a30; }
+#lampw .lw-ic.out { color: #5a4a50; text-shadow: none; }
+#lampw .lw-ic.dread { color: #9ab0a0; text-shadow: none; }
+#lampw .lw-ic.dread.lv1 { color: #d8c880; } #lampw .lw-ic.dread.lv2 { color: #f09050; text-shadow: 0 0 6px #f09050; } #lampw .lw-ic.dread.lv3 { color: #ff5070; text-shadow: 0 0 8px #ff2050; animation: pulse .8s infinite; }
+#lampw .lw-bar { flex: 1; height: 7px; background: #1a141e; border: 1px solid #2e2436; border-radius: 2px; overflow: hidden; }
+#lampw .lw-bar i { display: block; height: 100%; transition: width .3s; }
+#lampw .lw-scars { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+#lampw .scar { font-size: 10px; padding: 1px 5px; border: 1px solid #6a2030; color: #ff8a9a; background: rgba(60,10,20,.5); border-radius: 2px; cursor: help; }
+#lampw .lw-carry { margin-top: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid #2e2436; padding-top: 4px; }
+#lampw .lw-warn { margin-top: 4px; color: #ff7050; font-weight: bold; animation: pulse .7s infinite; }
+#lampw button { font-size: 11px; padding: 2px 7px; }
+#lampw .lw-sup { display: flex; gap: 4px; margin-top: 5px; }
+#lampw .lw-sup button { flex: 1; }
+.lampinfo p { margin: 6px 0 10px; line-height: 1.6; }
+.tv-dark { font-style: normal; font-size: 10px; color: #b890ff; border: 1px solid #4a3070; padding: 0 4px; border-radius: 2px; margin-left: 4px; }
+.sc-text .glitch { color: #c890ff; font-style: italic; animation: glitchy 3s infinite; }
+@keyframes glitchy { 0%, 92%, 100% { opacity: 1; transform: none; } 94% { opacity: .4; transform: translateX(2px) skewX(8deg); } 96% { opacity: .9; transform: translateX(-1px); } }
+body.mobile #lampw { left: 4px; bottom: 4px; width: 150px; padding: 4px 6px; font-size: 11px; }
+body.mobile #lampw .lw-row small { display: none; }
+body.mobile #lampw .lw-scars { display: none; }

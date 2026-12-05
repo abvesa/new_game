@@ -1357,7 +1357,7 @@
     if (o.used) return false;
     if (d.interact === 'bell') {
       o.used = true;
-      if (G.campOnBell) G.campOnBell(st);
+      if (G.campOnBell) G.campOnBell(st, o);
       G.emit('bell', { x: o.x, y: o.y });
       G.emit('boom', { x: o.x, y: o.y, r: 4, ring: true, c: '#e0c080' });
       G.emit('shake', { n: 6 });

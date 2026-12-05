@@ -319,9 +319,9 @@
         return [
           { t: '灰色之門——完成封印（教團）', ok: r.order >= 2 && !G.hasF(st, 'attackedSeran'), why: '教團不信任你', run: pick('seal', '封印：擊敗深淵的守門者，把自己鎖進門裡。', '灰燼在你腳下鋪成一條路。你聽見遠方大教堂的鐘聲——為你而響。') },
           { t: '紫色之門——成為容器（聖歌團）', ok: r.choir >= 3 || st.boons.indexOf('pact_choir') >= 0, why: '低語還沒有接納你', run: pick('awaken', '甦醒：擊敗守門者，讓沉睡者進入你的身體。', '門後沒有地板。你往下墜，墜進一片溫暖的合唱裡。') },
-          { t: '燒焦的門——打開上行之門（流亡者）', ok: r.fallen >= 3 && G.alive(st, 'kaen'), why: G.alive(st, 'kaen') ? '流亡者不信任你' : '燼火營地已經沒有人了', run: pick('exodus', '歸途：擊敗守門者，打開上行之門。', '你推開門的時候，背後傳來腳步聲——卡恩帶著營地裡所有還拿得動武器的人，跟了上來。') },
+          { t: '燒焦的門——打開上行之門（流亡者）', ok: r.fallen >= 3 && (G.alive(st, 'kaen') || G.hasF(st, 'exilesFled') || G.hasF(st, 'exilesBelow')), why: r.fallen >= 3 ? '已經沒有人在等你帶他們回家了' : '流亡者不信任你', run: pick('exodus', '歸途：擊敗守門者，打開上行之門。', G.alive(st, 'kaen') ? '你推開門的時候，背後傳來腳步聲——卡恩帶著所有還拿得動武器的人，跟了上來。' : '你推開門的時候，背後傳來腳步聲。卡恩不在了，但他的人還在——他們拿著木刀，跟了上來。') },
           { t: '空白之門——刻上你的名字', ok: s.mem >= 4, why: '你還想不起自己的名字', run: pick('unbound', '我名：擊敗守門者，打碎刻印。', `你把手按在凹槽上，輕聲說出「${s.tname}」。\n\n門開了。門後什麼都沒有——沒有教團，沒有低語，沒有營火。只有你自己。`) },
-          { t: '劈開所有的門——我才是深淵的主人', ok: killed >= 2 || G.hasF(st, 'crown') && (G.hasF(st, 'massacre') || G.hasF(st, 'betrayCamp')), why: '你還不夠……殘忍', run: pick('usurper', '篡位：擊敗守門者，奪走王座。', '四扇門同時碎裂。整個深淵安靜了一瞬——然後所有的黑暗都轉過頭來，看著你。\n\n像是在看一個新的國王。') },
+          { t: '劈開所有的門——我才是深淵的主人', ok: killed >= 2 || G.hasF(st, 'crown2') || G.hasF(st, 'crown') && (G.hasF(st, 'massacre') || G.hasF(st, 'betrayCamp') || G.hasF(st, 'exilesTaken')), why: '你還不夠……殘忍', run: pick('usurper', '篡位：擊敗守門者，奪走王座。', '四扇門同時碎裂。整個深淵安靜了一瞬——然後所有的黑暗都轉過頭來，看著你。\n\n像是在看一個新的國王。') },
           { t: '不選擇——沉默地往下走', run: pick('nameless', '擊敗守門者。', '你沒有碰任何一扇門。你從崖邊跳了下去。') },
         ];
       } },
@@ -530,7 +530,7 @@
       lines.push('上行之門在刻印的光裡打開。流亡者們一個接一個走進光裡，很多人在看見天空的瞬間跪下來哭了。');
       lines.push(fate('kaen') === 'dead' ? '卡恩沒能看見這一天。他們把他的木刀插在門口。' : '卡恩是最後一個走出來的。他回頭看了深淵一眼，什麼都沒說。');
       if (fate('lis') === 'ally') lines.push('莉絲把一枚新的木牌塞進你手裡。上面刻著你的名字。');
-      lines.push('教團的軍隊在地面上等著你們。戰爭開始了——但這一次，是站著的戰爭。');
+      lines.push(G.hasF(st, 'aslanDead') ? '地面上已經沒有宗主了。灰燼之城的人點亮了所有的燈，迎接從井裡走出來的人。' : '教團的軍隊在地面上等著你們。戰爭開始了——但這一次，是站著的戰爭。');
     } else if (path === 'unbound') {
       lines.push(`你把手按在刻印上，說出自己的名字：「${s.tname}。」刻印碎了。七百個名字從碎片裡飛出來，像一群終於找到出口的鳥。`);
       lines.push(P.end);
@@ -545,6 +545,11 @@
       lines.push('教團還在地面上抽籤。聖歌團還在低語。營火還在燒——或者已經熄了。');
       lines.push('你繼續往下走，因為除了往下，你已經不記得還有什麼方向了。你成了深淵的一個傳說：一個不知道自己是誰的、很強的人。');
     }
+    if (G.hasF(st, 'aslanDead') && path !== 'usurper' && path !== 'awaken') lines.push('從那一年起，再也沒有人被丟進深淵。大教堂的鐘，只在早晨響。');
+    if (G.hasF(st, 'exilesTaken') && path !== 'usurper') lines.push('你在井口交出去的那些人，沒有一個人的名字被刻在任何地方。只有你記得。');
+    const sky = s.oaths.find((o) => o.id === 'sky');
+    if (sky && (path === 'unbound' || path === 'exodus') && G.hasF(st, 'aslanDead')) { sky.kept = true; lines.push('灰燼散去的那個早晨，小芽爬上了大教堂的屋頂。天空是藍色的。很藍很藍。'); }
+    else if (sky && sky.kept === null) lines.push('小芽還在等。天空還是灰色的。');
     if (s.broken >= 2 && path !== 'usurper') lines.push(`（你一共違背了 ${s.broken} 個誓言。有些人永遠不會原諒你。）`);
     return { id: path, name: E.name, lines };
   };

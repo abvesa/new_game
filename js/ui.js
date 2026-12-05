@@ -1198,6 +1198,7 @@
           else if (ev.type === 'questitem') setTimeout(() => UI.openQuestItem(ev.name, ev.text), 250);
           else if (ev.type === 'unlockfeat') UI.toast(`<b class="gold">解鎖：${esc(G.FEATURES[ev.k].name)}</b><div class="sub">${esc(G.FEATURES[ev.k].desc)}</div>`, 'combo', 5000);
           else if (ev.type === 'ascpt') { if (G.featureOn(UI.st, 'ascend')) UI.toast('<b class="gold">獲得昇華點數</b>　點擊「昇華」或按 <b>P</b> 分配。', 'combo', 4500); G.A.play('levelup'); }
+          else if (UI.onFx && UI.onFx(ev)) { /* handled */ }
           else rest.push(ev);
         }
         G.R.consume(rest, UI.st);

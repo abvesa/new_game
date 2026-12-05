@@ -317,6 +317,20 @@
     for (let i = 0; i < 2; i++) { if (G.cheb(e.x, e.y, Tg.x, Tg.y) <= 1) break; approach(st, e, d, ctx); }
     if (!tryMelee(st, e, d, Tg, 4, 'arc')) e.intent = cross(false);
   };
+  AI.patriarch = function (st, e, d, ctx) {
+    // 灰燼宗主：灰燼審判（3x3 火雨 + 十字延伸）→ 召喚狂信者並逼近 → 橫掃或十字灰焰
+    const Tg = ctx.T, step = e.step % 3; e.step++;
+    if (step === 0) {
+      const tiles = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) tiles.push([Tg.x + dx, Tg.y + dy]);
+      if (phase2(e)) for (const [dx, dy] of G.DIRS4) tiles.push([Tg.x + dx * 2, Tg.y + dy * 2]);
+      e.intent = { k: 'lob', tiles, dmg: G.eDmg(st, e, 3), fx: 'fire' };
+      return;
+    }
+    if (step === 1) { summonAround(st, e, 'zealot', phase2(e) ? 3 : 2); approach(st, e, d, ctx); return; }
+    for (let i = 0; i < 2; i++) { if (G.cheb(e.x, e.y, Tg.x, Tg.y) <= 1) break; approach(st, e, d, ctx); }
+    if (!tryMelee(st, e, d, Tg, 4, 'arc')) e.intent = { k: 'multi', dirs: phase2(e) ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 2, 4, 6], range: 6, dmg: G.eDmg(st, e, 3), pierce: true, fx: 'fire' };
+  };
   AI.eye = function (st, e, d, ctx) {
     const Tg = ctx.T, step = e.step % 3; e.step++;
     if (step === 0) {

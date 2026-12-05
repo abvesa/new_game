@@ -1050,6 +1050,109 @@
     c.restore();
     if (!(e && e.used)) glow(c, 0, 0.12, 0.25, '#ffe8b0', 0.25 + 0.1 * Math.sin(a.t * 3));
   };
+  // ================================================================ the descent: fires, sockets, anchors, paths, horrors
+  O.beacon = (c, a, e) => {
+    const lit = e && e.lit;
+    ell(c, 0, 0.36, 0.26, 0.07, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.2, 0.36, 0.2, 0.36, 0.14, 0.04, -0.14, 0.04], '#4a4048', 0.03);
+    poly(c, [-0.26, 0.04, 0.26, 0.04, 0.22, -0.06, -0.22, -0.06], '#5a5058', 0.03);
+    if (e && e.anchor) { ln(c, 0.2, 0.0, 0.34, -0.36, '#8a6a40', 0.025); c.beginPath(); c.moveTo(0.34, -0.36); c.quadraticCurveTo(0.42, 0.0, 0.3, 0.3); c.strokeStyle = '#a08050'; c.lineWidth = 0.015; c.stroke(); }
+    if (lit) {
+      for (let i = 0; i < 4; i++) { const fh = 0.26 + Math.sin(a.t * 9 + i * 1.7) * 0.06, fx = -0.13 + i * 0.087; c.beginPath(); c.moveTo(fx - 0.07, -0.06); c.quadraticCurveTo(fx, -0.06 - fh * 1.9, fx + 0.07, -0.06); fs(c, i % 2 ? '#ffd060' : '#ff8a2a', 0); }
+      glow(c, 0, -0.25, 0.45, '#ffa040', 0.5);
+    } else {
+      for (let i = 0; i < 3; i++) circ(c, -0.08 + i * 0.08, -0.08, 0.035, '#2a2024', 0.008);
+      if (Math.sin(a.t * 1.3) > 0.7) circ(c, 0.02, -0.1, 0.012, '#ff8040', 0);
+    }
+  };
+  O.socket = (c, a, e) => {
+    ell(c, 0, 0.34, 0.3, 0.08, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.3, 0.32, 0.3, 0.32, 0.26, -0.1, -0.26, -0.1], '#4a4450', 0.03);
+    ell(c, 0, -0.1, 0.26, 0.08, '#2a2630', 0.03);
+    for (let i = 0; i < 6; i++) { const an = i * TAU / 6 + 0.3; ln(c, Math.cos(an) * 0.18, -0.1 + Math.sin(an) * 0.05, Math.cos(an) * 0.24, -0.1 + Math.sin(an) * 0.07, '#8a7a5a', 0.012); }
+    if (e && e.filled) { glow(c, 0, -0.2, 0.35, '#ffd070', 0.5); circ(c, 0, -0.16, 0.12, e.need === 'q_core' ? '#ff6020' : '#c8a050', 0.025); }
+    else { const p = 0.5 + 0.5 * Math.sin(a.t * 3); ell(c, 0, -0.1, 0.12, 0.035, `rgba(255,208,112,${0.25 + 0.35 * p})`, 0); }
+  };
+  O.wardstone = (c, a, e) => {
+    const p = 0.6 + 0.4 * Math.sin(a.t * 3 + (e ? e.id : 0));
+    ell(c, 0, 0.36, 0.24, 0.06, 'rgba(0,0,0,0.4)', 0);
+    poly(c, [-0.2, 0.34, -0.24, 0.0, -0.1, -0.34, 0.12, -0.36, 0.24, -0.02, 0.2, 0.34], '#3a3048', 0.035);
+    for (let i = 0; i < 3; i++) { const y = -0.2 + i * 0.18; ln(c, -0.24, y, 0.24, y + 0.06, '#6a6a78', 0.03); }
+    glow(c, 0, -0.05, 0.32 * p, '#c890ff', 0.55);
+    for (const [x, y] of [[-0.06, -0.14], [0.08, 0.02], [-0.02, 0.18]]) circ(c, x, y, 0.025, '#e8c8ff', 0);
+  };
+  O.upstair = (c, a) => {
+    ell(c, 0, 0.3, 0.3, 0.1, 'rgba(0,0,0,0.45)', 0);
+    for (let i = 0; i < 4; i++) poly(c, [-0.26 + i * 0.03, 0.3 - i * 0.12, 0.26 - i * 0.03, 0.3 - i * 0.12, 0.24 - i * 0.03, 0.22 - i * 0.12, -0.24 + i * 0.03, 0.22 - i * 0.12], i % 2 ? '#5a5a68' : '#6a6a78', 0.015);
+    ln(c, 0.0, -0.18, 0.0, -0.5, '#a08050', 0.02);
+    glow(c, 0, -0.35, 0.25, '#a0c0e0', 0.2 + 0.1 * Math.sin(a.t * 2));
+  };
+  O.descent = (c, a) => {
+    ell(c, 0, 0.1, 0.36, 0.2, '#07050a', 0.02);
+    ell(c, 0, 0.1, 0.36, 0.2, 'rgba(0,0,0,0)', 0.03);
+    ln(c, -0.3, -0.4, -0.3, 0.1, '#6a4a2a', 0.04); ln(c, 0.3, -0.4, 0.3, 0.1, '#6a4a2a', 0.04); ln(c, -0.34, -0.38, 0.34, -0.38, '#7a5a30', 0.04);
+    c.beginPath(); c.moveTo(0.0, -0.38); for (let i = 0; i < 6; i++) c.lineTo(Math.sin(a.t * 1.2 + i) * 0.03, -0.38 + i * 0.09); c.strokeStyle = '#c8a060'; c.lineWidth = 0.018; c.stroke();
+    glow(c, 0, 0.1, 0.3, '#ffd070', 0.15 + 0.08 * Math.sin(a.t * 2));
+  };
+  M.watcher = (c, a, e) => {
+    const gaze = e && e.gazed;
+    const b = Math.sin(a.t * (gaze ? 0.5 : 2)) * 0.02;
+    c.save(); c.globalAlpha *= gaze ? 0.95 : 0.8;
+    c.beginPath(); c.moveTo(-0.2, 0.38); c.quadraticCurveTo(-0.3, -0.1 + b, -0.12, -0.46 + b); c.lineTo(0.12, -0.46 + b); c.quadraticCurveTo(0.3, -0.1 + b, 0.2, 0.38);
+    for (let i = 0; i < 6; i++) c.lineTo(0.2 - i * 0.08, 0.38 + (i % 2 ? 0.06 : -0.02));
+    c.closePath(); fs(c, '#0c0a14', 0.03);
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 0.16, -0.1); c.quadraticCurveTo(s * 0.42, 0.05, s * 0.36, 0.36); c.strokeStyle = '#1a1624'; c.lineWidth = 0.04; c.stroke(); }
+    ell(c, 0, -0.3 + b, 0.11, 0.13, '#e8e4dc', 0.02);
+    const ey = gaze ? 1 : 0.5 + 0.5 * Math.sin(a.t * 0.7);
+    ell(c, -0.04, -0.31 + b, 0.025, 0.035 * ey, '#000', 0); ell(c, 0.04, -0.31 + b, 0.025, 0.035 * ey, '#000', 0);
+    glow(c, 0, -0.3 + b, 0.25, gaze ? '#ff3050' : '#8070c0', gaze ? 0.5 : 0.3);
+    c.restore();
+  };
+  M.patriarch = (c, a) => {
+    c.save(); c.scale(1.25, 1.25); c.translate(0, -0.04);
+    S.hero(c, a, look({ cloak: '#c8a850', armor: 'plate', aRar: 3, weapon: 'mace', helm: 'bonecrown', hRar: 3 }), null);
+    c.restore();
+    glow(c, 0, -0.1, 0.5, '#ffd890', 0.25);
+    for (let i = 0; i < 5; i++) { const an = a.t * 0.6 + i * 1.25; circ(c, Math.cos(an) * 0.4, -0.15 + Math.sin(an * 1.3) * 0.18, 0.012, '#f0e0b0', 0); }
+  };
+  NPC.aslan = (c, a) => {
+    c.save(); c.translate(0, 0.08); c.scale(0.85, 0.8);
+    S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#8a7a5a', armor: 'robe', weapon: 'fist' }), null);
+    c.restore();
+    ell(c, 0.02, -0.22, 0.09, 0.07, '#d8ccb0', 0.01);
+    for (let i = 0; i < 6; i++) { const an = a.t * 1.5 + i; circ(c, Math.cos(an) * 0.25, -0.05 + Math.sin(an * 1.7) * 0.2, 0.01, '#3a2a20', 0); }
+    glow(c, 0, -0.2, 0.3, '#f0d890', 0.2);
+  };
+  NPC.bellmaker = (c, a) => {
+    c.save(); c.translate(0, 0.05); c.rotate(0.06); S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#6a5040', armor: 'robe', weapon: 'fist' }), null); c.restore();
+    ell(c, 0.03, -0.22, 0.08, 0.05, '#c8c0b8', 0.01);
+    c.save(); c.translate(-0.2, 0.05); c.rotate(Math.sin(a.t * 2) * 0.1);
+    c.beginPath(); c.moveTo(-0.06, 0.1); c.quadraticCurveTo(-0.05, -0.02, 0, -0.02); c.quadraticCurveTo(0.05, -0.02, 0.06, 0.1); c.closePath(); fs(c, '#c8a040', 0.012); c.restore();
+  };
+  NPC.citizen = (c, a) => { c.save(); c.translate(0, 0.08); c.scale(0.9, 0.85); S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#4a4a48', armor: 'robe', weapon: 'fist' }), null); c.restore(); c.save(); c.translate(0.14, 0.12); c.scale(0.45, 0.45); S.hero(c, Object.assign({}, a, { atk: 0, t: a.t + 2 }), look({ cloak: '#5a5450', armor: 'robe', weapon: 'fist' }), null); c.restore(); };
+  NPC.doctor = (c, a) => {
+    S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#2a2a2a', armor: 'robe', weapon: 'staff' }), null);
+    poly(c, [0.02, -0.28, 0.22, -0.2, 0.04, -0.2], '#d8ccb0', 0.012);
+    circ(c, 0.0, -0.3, 0.025, '#8ac0a0', 0.008);
+  };
+  NPC.guard = (c, a) => M.zealot(c, a);
+  NPC.lift = (c, a) => {
+    for (const s of [-1, 1]) ln(c, s * 0.3, -0.5, s * 0.3, 0.34, '#8a6a30', 0.04);
+    poly(c, [-0.32, 0.34, 0.32, 0.34, 0.32, 0.22, -0.32, 0.22], '#6a5030', 0.03);
+    for (let i = 0; i < 4; i++) ln(c, -0.32 + i * 0.21, 0.22, -0.32 + i * 0.21, -0.12, '#5a4028', 0.02);
+    c.save(); c.translate(0, -0.3); c.rotate(a.t * 0.3);
+    for (let i = 0; i < 8; i++) { const an = i * TAU / 8; poly(c, [Math.cos(an - 0.2) * 0.1, Math.sin(an - 0.2) * 0.1, Math.cos(an) * 0.15, Math.sin(an) * 0.15, Math.cos(an + 0.2) * 0.1, Math.sin(an + 0.2) * 0.1], '#c8a050', 0.008); }
+    circ(c, 0, 0, 0.1, '#c8a050', 0.02); c.restore();
+    c.save(); c.globalAlpha *= 0.5 + 0.15 * Math.sin(a.t * 2.5); NPC.ilma(c, Object.assign({}, a)); c.restore();
+  };
+  NPC.edwinLast = (c, a) => {
+    ln(c, 0, 0.36, 0, -0.42, '#5a4030', 0.04); ln(c, 0, -0.4, 0.16, -0.4, '#5a4030', 0.03);
+    ln(c, 0.16, -0.4, 0.16, -0.3, '#3a3a3a', 0.012);
+    poly(c, [0.11, -0.3, 0.21, -0.3, 0.2, -0.16, 0.12, -0.16], '#c8a050', 0.015);
+    const fl = 0.8 + 0.2 * Math.sin(a.t * 6);
+    glow(c, 0.16, -0.23, 0.32 * fl, '#ffc060', 0.75); circ(c, 0.16, -0.23, 0.025, '#fff0c0', 0);
+    ln(c, -0.2, 0.36, -0.12, -0.1, '#6a5040', 0.025); poly(c, [-0.25, 0.3, -0.15, 0.3, -0.16, 0.4, -0.24, 0.4], '#8a8a90', 0.012);
+  };
   O.npc = (c, a, e) => (NPC[e && e.npc] || NPC.prisoner)(c, a, e);
   const ptCache = {};
   S.npcPortrait = function (npc) {
@@ -1157,6 +1260,16 @@
   };
   S.itemIcon = function (it) {
     if (it.kind === 'mat') return S.matIcon(it.mat);
+    if (it.kind === 'oil' || it.kind === 'sup') {
+      const key = it.kind + (it.sup || '');
+      if (iconCache[key]) return iconCache[key];
+      const n = 64, cv = mkCanvas(n), c = cv.getContext('2d');
+      c.translate(n / 2, n / 2); c.scale(n, n);
+      if (it.kind === 'oil') { glow(c, 0, 0.05, 0.45, '#ffb040', 0.45); poly(c, [-0.14, -0.16, 0.14, -0.16, 0.2, 0.28, -0.2, 0.28], '#7a5a2a', 0.03); poly(c, [-0.06, -0.28, 0.06, -0.28, 0.06, -0.16, -0.06, -0.16], '#5a4020', 0.02); ell(c, 0, 0.1, 0.12, 0.1, '#ffb040', 0); }
+      else if (it.sup === 'candle') { glow(c, 0, -0.2, 0.4, '#ffe0a0', 0.6); poly(c, [-0.07, -0.1, 0.07, -0.1, 0.07, 0.32, -0.07, 0.32], '#e8e0d0', 0.02); c.beginPath(); c.moveTo(-0.04, -0.12); c.quadraticCurveTo(0, -0.38, 0.04, -0.12); fs(c, '#ffd060', 0); }
+      else { glow(c, 0, -0.1, 0.4, '#c0e0d0', 0.45); for (let i = 0; i < 3; i++) ln(c, -0.12 + i * 0.12, 0.3, -0.08 + i * 0.1, -0.1, '#6a5040', 0.03); c.beginPath(); c.moveTo(0, -0.12); c.bezierCurveTo(0.15, -0.25, -0.15, -0.3, 0.05, -0.42); c.strokeStyle = 'rgba(220,230,230,0.8)'; c.lineWidth = 0.025; c.stroke(); }
+      return (iconCache[key] = cv.toDataURL());
+    }
     if (it.kind === 'quest') {
       const key = 'quest' + it.id;
       if (iconCache[key]) return iconCache[key];
@@ -1166,6 +1279,8 @@
       if (it.id === 'q_core') { circ(c, 0, 0.02, 0.2, '#ff6020', 0.03); circ(c, -0.05, -0.03, 0.08, '#ffd080', 0); }
       else if (it.id === 'q_gear') { for (let i = 0; i < 10; i++) { const an = i * TAU / 10; poly(c, [Math.cos(an - 0.15) * 0.22, Math.sin(an - 0.15) * 0.22, Math.cos(an) * 0.32, Math.sin(an) * 0.32, Math.cos(an + 0.15) * 0.22, Math.sin(an + 0.15) * 0.22], '#c8a050', 0.01); } circ(c, 0, 0, 0.22, '#c8a050', 0.03); circ(c, 0, 0, 0.08, '#3a2a10', 0); }
       else if (it.id === 'q_lantern') { poly(c, [-0.12, -0.2, 0.12, -0.2, 0.14, 0.2, -0.14, 0.2], '#c8a050', 0.03); circ(c, 0, 0, 0.08, '#fff0c0', 0); }
+      else if (it.id === 'q_wheel') { c.beginPath(); c.arc(0, 0, 0.26, 0, TAU); c.strokeStyle = '#7a5a3a'; c.lineWidth = 0.06; c.stroke(); for (let i = 0; i < 6; i++) { const an = i * TAU / 6; ln(c, 0, 0, Math.cos(an) * 0.26, Math.sin(an) * 0.26, '#8a6a4a', 0.03); } circ(c, 0, 0, 0.06, '#5a4030', 0.02); }
+      else if (it.id === 'q_ledger') { poly(c, [-0.24, -0.3, 0.24, -0.3, 0.26, 0.3, -0.22, 0.32], '#3a2a20', 0.03); poly(c, [-0.18, -0.24, 0.18, -0.24, 0.2, 0.24, -0.16, 0.26], '#c8b890', 0); ln(c, -0.1, -0.1, 0.12, -0.1, '#8a1c24', 0.03); ln(c, -0.1, 0.04, 0.12, 0.04, '#3a3a3a', 0.015); }
       else if (it.id === 'q_shard') { poly(c, [0, -0.32, 0.18, -0.02, 0.06, 0.32, -0.16, 0.08], '#b890ff', 0.03); }
       else { poly(c, [-0.22, -0.28, 0.22, -0.28, 0.24, 0.28, -0.2, 0.3], '#8a5a30', 0.03); poly(c, [-0.16, -0.22, 0.16, -0.22, 0.18, 0.22, -0.14, 0.24], '#d8ccb0', 0); for (let i = 0; i < 4; i++) ln(c, -0.1, -0.14 + i * 0.09, 0.12, -0.14 + i * 0.09, '#6a5a48', 0.012); }
       return (iconCache[key] = cv.toDataURL());

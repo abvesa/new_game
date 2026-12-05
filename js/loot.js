@@ -118,7 +118,7 @@
   G.genStock = function (st) {
     const b = st.lootBonus + 1;
     const stock = [
-      G.genItem(st, { kind: 'tablet', bonus: b }),
+      G.genItem(st, { kind: st.mode === 'story' ? G.pick(st, ['amulet', 'ring', 'boots']) : 'tablet', bonus: b }),
       G.genItem(st, { kind: 'support' }),
       G.genItem(st, { kind: G.pick(st, ['weapon', 'armor', 'helm']), bonus: b }),
       G.genItem(st, { kind: G.pick(st, ['gloves', 'boots', 'amulet', 'ring']), bonus: b }),
