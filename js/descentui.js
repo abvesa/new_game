@@ -61,7 +61,7 @@
     const act = G.campAct(st);
     if (!G.hubKnown(st, act)) { UI.toast('這一幕還沒有可以回去的地方。', 'bad'); return; }
     if (UI.inCombat()) { UI.toast('附近有敵人，燭火點不起來。', 'bad'); return; }
-    UI.openModal(`<div class="scene note"><div class="nt-k">歸途燭</div><h2>回到${esc(G.HUBS[G.hubFor(st, act)].name)}？</h2><div class="sc-text">${paras(`這是你身上僅有的 ${st.sup.candle} 根歸途燭之一。點燃它，燭光會帶你走回營地。\n\n${st.carry ? `你抱著的${st.carry.name}會留在這裡。` : ''}再下來的時候，你只能從這一幕的第一個區域、或點燃過歸火台的區域開始——這裡的怪物都會回來。`)}</div><div class="btns"><button data-act="go" class="primary">點燃</button><button data-act="close">算了</button></div></div>`, (a) => {
+    UI.openModal(`<div class="scene note"><div class="nt-k">歸途燭</div><h2>回到${esc(G.HUBS[G.hubFor(st, act)].name)}？</h2><div class="sc-text">${paras(`這是你身上僅有的 ${st.sup.candle} 根歸途燭之一。點燃它，燭光會帶你走回營地。\n\n${st.carry ? `你抱著的${st.carry.name}帶不走——下次回來時，它會回到原來被找到的地方。` : ''}再下來的時候，你只能從這一幕的第一個區域、或點燃過歸火台的區域開始——這裡的怪物都會回來。`)}</div><div class="btns"><button data-act="go" class="primary">點燃</button><button data-act="close">算了</button></div></div>`, (a) => {
       if (a !== 'go') return;
       st.sup.candle--;
       G.jot(st, '點燃了一根歸途燭。');
@@ -89,6 +89,7 @@
     if (o.type === 'beacon') return UI.openBeacon(o);
     if (o.type === 'socket') { const msg = G.fillSocket(st, o); if (msg) { if (o.filled) { G.A.play('legend'); UI.openModal(`<div class="scene note"><div class="nt-k">封印</div><h2 class="gold">${esc(o.label || '嵌槽')}</h2><div class="sc-text">${paras(msg)}</div><div class="btns"><button data-act="close" class="primary">繼續</button></div></div>`, () => {}, { wide: true }); } else UI.toast(esc(msg), 'mini', 3200); } UI.saveRun(); UI.renderSide(); return; }
     if (o.type === 'upstair') return UI.openUpPath();
+    if (o.type === 'lever') { const msg = G.pullLever(st); G.A.play('rumble'); UI.toast(G.esc(msg), 'mini', 3000); UI.saveRun(); UI.renderSide(); return; }
     if (o.type === 'descent') return UI.openTravel();
     if (o.type === 'bell' && o.quest) return UI.openBell(o);
     return interact0(id);
@@ -120,11 +121,11 @@
   UI.openUpPath = function () {
     const st = UI.st, s = st.story, z = G.ZONES[s.zone];
     const tg = G.upTarget(st);
-    if (!tg) { UI.toast(z && z.noUp ? '升降機的鎖鏈已經被砍斷了。沒有回頭路。' : '往上的路被黑暗吞掉了。你得先找到這一幕的營地。', 'bad', 3500); return; }
+    if (!tg) { UI.toast(z && z.noUp ? z.noUp : '往上的路被黑暗吞掉了。你得先找到這一幕的營地。', 'bad', 3500); return; }
     if (st.collapse) { UI.toast('來時的路已經塌了！', 'bad'); return; }
     if (UI.inCombat()) { UI.toast('附近有敵人，你沒辦法轉身爬上去。', 'bad'); return; }
     const where = tg.hub ? G.HUBS[G.hubFor(st, tg.hub)].name : G.ZONES[tg.zone].name;
-    UI.openModal(`<div class="scene note"><div class="nt-k">來時的路</div><h2>往上走，回到「${esc(where)}」？</h2><div class="sc-text">${paras(`${tg.hub ? '沿著繩索爬回營地。到了那裡，生命、血瓶與燈油都會補滿。' : '回到上一個區域的出口。深淵會重新塑形——那裡的怪物會回來。'}${st.carry ? `\n\n${st.carry.name}太重了，你沒辦法抱著它往上爬。它會留在這裡。` : ''}`)}</div><div class="btns"><button data-act="go" class="primary">往上走</button><button data-act="close">留下</button></div></div>`, (a) => {
+    UI.openModal(`<div class="scene note"><div class="nt-k">來時的路</div><h2>往上走，回到「${esc(where)}」？</h2><div class="sc-text">${paras(`${tg.hub ? '沿著繩索爬回營地。到了那裡，生命、血瓶與燈油都會補滿。' : '回到上一個區域的出口。深淵會重新塑形——那裡的怪物會回來。'}${st.carry ? `\n\n${st.carry.name}太重了，你沒辦法抱著它往上爬。你得把它放下——等你回來時，深淵會把它擺回原來被找到的地方。` : ''}`)}</div><div class="btns"><button data-act="go" class="primary">往上走</button><button data-act="close">留下</button></div></div>`, (a) => {
       if (a !== 'go') return;
       if (tg.hub) UI.campGo(() => G.campEnterHub(st, tg.hub));
       else UI.campGo(() => G.campEnterZone(st, tg.zone, { atExit: true }));

@@ -343,7 +343,7 @@
     }
     const P = G.P(st);
     if (P.hp * 2 < P.mhp) UI.hint('lowhp', '<b>生命偏低</b>：按 <b>F</b> 喝血瓶（擊殺敵人會重新充能），或按 <b>R</b> 回溯上一回合重新思考。');
-    if (res && res.used && st.onStairs) UI.hint('stairs', '<b>下行階梯</b>：每條道路帶有不同的獎勵與變異。變異越多越危險，但戰利品越好。');
+    if (res && res.used && st.onStairs && st.mode !== 'story') UI.hint('stairs', '<b>下行階梯</b>：每條道路帶有不同的獎勵與變異。變異越多越危險，但戰利品越好。');
     if (Object.keys(st.mats).some((k) => st.mats[k] > 0)) UI.hint('mats', '<b>通貨</b>：深淵裡的每一件戰利品都有用。用通貨在<b>工坊</b>（背包裡的 ⚒ 按鈕、物品選單，或按 <b>I</b>）淬鍊、磨礪、銘刻、融合你的裝備，讓舊裝備跟著你一路變強。');
     if (st.inv.skills.some((t) => t && (t.lvl || 1) >= 3)) UI.hint('runelv', '<b>符文等級</b>：裝備中的核心與支援符文會隨擊殺升級。核心每 3 級傷害 +1、10 級冷卻 -1；支援符文每 5 級提升一階強度。重複的符文可以在工坊「吞噬」。');
     if (st.inv.bag.some((it) => it && it.kind === 'support')) UI.hint('support', '<b>支援符文</b>：點擊背包中的符文，把它鑲嵌到技能石板的插槽裡。同一顆符文在不同技能上效果完全不同。');

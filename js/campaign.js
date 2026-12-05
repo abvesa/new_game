@@ -9,7 +9,7 @@
 (function () {
   // ================================================================ acts & zones
   G.ACTS = [
-    { n: 1, name: '墜落', sub: '第一幕', hub: 'hut', from: 'well', desc: '你被丟進深淵。在墓穴與沉沒的街道之間，有人守著所有祭品的墳。' },
+    { n: 1, name: '墜落', sub: '第一幕', hub: 'hut', from: 'graves', arrive: 'well', desc: '你被丟進深淵。在墓穴與沉沒的街道之間，有人守著所有祭品的墳。' },
     { n: 2, name: '燼火', sub: '第二幕', hub: 'camp', from: 'forge', desc: '流亡者的營火在熔爐與冰之間燃燒。他們在等一個能帶他們回家的人。' },
     { n: 3, name: '灰燼之城', sub: '第三幕', hub: 'cellar', from: 'city', arrive: 'ashgate', desc: '你回到了地面。天空是灰色的，太陽不見了。所有人都沒有名字。' },
     { n: 4, name: '低語', sub: '第四幕', hub: 'lastlight', from: 'fungal', desc: '大教堂底下的傷口，比任何人說過的都深。這一次，沒有人能跟著你下去。' },
@@ -19,7 +19,7 @@
   const zsN = (st, id, k) => (G.zs(st, id)[k] || 0);
   G.ZONES = {
     // ---------------------------------------------------------------- act I: the fall
-    well: Z('well', { act: 1, depth: 1, biome: 'crypt', name: '墜落之井', size: [56, 40], rooms: [11, 14], dark: 1, oil: 6,
+    well: Z('well', { act: 1, depth: 1, biome: 'crypt', name: '墜落之井', size: [56, 40], rooms: [11, 14], dark: 1, oil: 6, toHub: 1, noUp: '你是從上面掉下來的。井壁又濕又滑，沒有路可以爬回去。',
       intro: '你被丟下來的時候，上面的人在唱歌。你手裡只有一截快燒完的蠟燭。',
       goal: { text: '蠟燭快燒完了。找到守夜人的提燈。', done: (st) => G.hasF(st, 'wellOut') },
       place: [
@@ -42,7 +42,7 @@
       goal: { text: (st) => `救出鐵匠沃格${G.hasF(st, 'vorgSaved') ? '✓' : ''}；把水閘轉輪搬回出口的水閘（${zsN(st, 'drowned', 'sockets')}/1）。`, done: (st) => G.hasF(st, 'vorgSaved') && zsN(st, 'drowned', 'sockets') >= 1 },
       place: [
         { t: 'npc', npc: 'vorg', scene: 'vorgRescue', at: 'landmark', guard: ['toad', 'leech', 'slime', 'bloater'] },
-        { t: 'haul', id: 'q_wheel', name: '水閘轉輪', socket: '水閘', at: 'far', guard: [['leech', 'leech', 'toad']], text: '一個生鏽的鐵輪，重得讓你的手臂發抖。出口的水閘少了它，水就退不下去。\n\n【搬運】抱著它的時候無法施放技能，燈油消耗加倍，循著燈光而來的東西也會更快找到你。按 V（或點燈具面板）可以先放下來戰鬥。', placed: '轉輪咬進了水閘的齒槽。你用全身的力氣轉動它——黑水打著漩渦退了下去，露出一道往下的石階。' },
+        { t: 'haul', id: 'q_wheel', name: '水閘轉輪', socket: '水閘', at: 'far', guard: [['leech', 'leech', 'toad']], text: '一個生鏽的鐵輪，重得讓你的手臂發抖。出口的水閘少了它，水就退不下去。\n\n【搬運】抱著它的時候無法施放技能，燈油消耗加倍，循著燈光而來的東西也會更快找到你。按 V（或點生命下方的「放下」）可以先放下來戰鬥。', placed: '轉輪咬進了水閘的齒槽。你用全身的力氣轉動它——黑水打著漩渦退了下去，露出一道往下的石階。' },
         { t: 'note', id: 'n_drown1', at: 'any' }, { t: 'note', id: 'n_drown2', at: 'any' }, { t: 'note', id: 'n_drown3', at: 'far' },
         { t: 'side', pool: ['initiate', 'deserter'] },
       ] }),
@@ -95,7 +95,7 @@
       ] }),
     colossus: Z('colossus', { act: 2, depth: 10, biome: 'forge', name: '熔岩巨像之巢', boss: 'colossus', needFlag: 'liftChosen', intro: '鍛造者造了它來守護升降機。現在，它只守護自己。' }),
     // ---------------------------------------------------------------- act III: the city of ash (the surface)
-    ashgate: Z('ashgate', { act: 3, depth: 11, biome: 'storm', name: '井口要塞', alarm: 1, toHub: 1, noUp: 1,
+    ashgate: Z('ashgate', { act: 3, depth: 11, biome: 'storm', name: '井口要塞', alarm: 1, toHub: 1, noUp: '升降機的鎖鏈已經被砍斷了。沒有回頭路。',
       intro: '升降機停下來的時候，你看見了光。不是太陽——是幾百支火把。',
       goal: { text: '要塞隊長哈洛受聖灰香爐庇護。打碎香爐（錨石），擊敗他，衝出要塞。', done: (st) => G.hasF(st, 'captainDown') },
       place: [
@@ -436,7 +436,7 @@
     st.lootBonus = Math.floor(st.depth / 4);
     st.genSalt = s.visited[id] * 131;
     st.fell = false; st.onStairs = false; st.momentum = 0; st.extraTurn = false; st.floorKills = 0;
-    st.plates = null;
+    st.plates = null; st.plateHome = null;
     for (const t of st.inv.skills) if (t) t.cdLeft = 0;
     G.discover('biomes', st.biome);
     G.recalc(st);

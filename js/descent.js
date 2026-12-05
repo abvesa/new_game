@@ -19,6 +19,7 @@
     socket: { name: '嵌槽', color: '#d8b070', interact: 'socket', desc: '某個機關缺了一個零件。把對應的東西搬過來放進去。' },
     wardstone: { name: '錨石', color: '#c890ff', hp: 6, desc: '一塊被鎖鏈纏住的石頭，把力量輸送給附近的守護者。只要還有任何一塊錨石，守護者就不會受到傷害。打碎它。' },
     upstair: { name: '來時的路', color: '#a0c0e0', interact: 'upstair', desc: '你下來的路。往上走會回到上一個區域（那裡的怪物會回來）。' },
+    lever: { name: '機關搖桿', color: '#d8b070', interact: 'lever', desc: '拉下它：沒有壓在壓板上的巨石，會被鎖鏈拉回原來的位置。巨石卡住的時候用。' },
     descent: { name: '下行之路', color: '#ffd070', interact: 'descent', desc: '通往深淵的繩索與階梯。你只能下到第一個區域，或你點燃過歸火台的區域。' },
   });
   Object.assign(G.ENEMIES, {
@@ -358,8 +359,8 @@
   const dmg0 = G.damage;
   G.damage = function (st, e, amt, src) {
     if (!e || e.dead) return 0;
-    if (e.phantom) { if (!G.PREVIEW) G.dissolve(st, e); else e.dead = true; return 0; }
-    if (src && src.by === 'enemy' && src.eid) { const a = st.ents.find((o) => o.id === src.eid); if (a && a.phantom) { if (!G.PREVIEW) G.dissolve(st, a); else a.dead = true; return 0; } }
+    if (e.phantom && !G.PREVIEW) { G.dissolve(st, e); return 0; }
+    if (src && src.by === 'enemy' && src.eid && !G.PREVIEW) { const a = st.ents.find((o) => o.id === src.eid); if (a && a.phantom) { G.dissolve(st, a); return 0; } }
     if (e.warded && G.wardActive(st)) { G.emit('text', { x: e.x, y: e.y, t: '錨定', c: '#c890ff' }); G.emit('clang', { x: e.x, y: e.y }); return 0; }
     const hp0 = e.hp;
     const r = dmg0(st, e, amt, src);
@@ -386,13 +387,47 @@
   };
   const hit0 = G.enemyHit;
   G.enemyHit = function (st, src, t, dmg, fx, dir) {
-    if (src && src.phantom) { if (!G.PREVIEW) G.dissolve(st, src); else src.dead = true; return; }
+    if (src && src.phantom && !G.PREVIEW) { G.dissolve(st, src); return; }
     return hit0(st, src, t, dmg, fx, dir);
   };
   const cast0 = G.canCast;
   G.canCast = function (st, slot) {
-    if (st.carry) return { ok: false, why: `你的雙手抱著${st.carry.name}（按 V 或點燈具面板放下）` };
+    if (st.carry) return { ok: false, why: `你的雙手抱著${st.carry.name}——先放下它（V，或點生命下方的「放下」）` };
     return cast0(st, slot);
+  };
+  const castS0 = G.castSkill;
+  G.castSkill = function (st, slot, tg) {
+    if (st.carry) { G.log(st, `你的雙手抱著${st.carry.name}，無法施放技能。先放下它（V）。`, 'warn'); return false; }
+    return castS0(st, slot, tg);
+  };
+  // falling into a chasm in the story: you catch the edge and climb out; what you carried stays at the edge
+  const enter0 = G.enterTile;
+  G.enterTile = function (st, e, src, forced, dir) {
+    const r = enter0(st, e, src, forced, dir);
+    if (e.kind === 'player' && st.fell && st.mode === 'story') { st.fell = false; G.climbOut(st, '你跌進了裂縫——指甲摳住了岩壁，你爬了上來。'); }
+    return r;
+  };
+  G.safeSpot = function (st, x, y, prefer) {
+    const m = st.map; let best = null, bd = 1e9;
+    for (let r = 1; r <= 14 && !(best && bd < 1e5); r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const nx = x + dx, ny = y + dy;
+      if (nx < 1 || ny < 1 || nx >= m.w - 1 || ny >= m.h - 1) continue;
+      const t = m.t[ny * m.w + nx];
+      if (G.blocksT(t) || t === T.CHASM || t === T.LAVA || t === T.STAIRS || G.TERR[t].hazard || G.entAt(st, nx, ny)) continue;
+      const sc = prefer ? prefer(nx, ny) : 0;
+      if (sc < bd) { bd = sc; best = [nx, ny]; }
+    }
+    return best;
+  };
+  G.climbOut = function (st, msg) {
+    const P = G.P(st);
+    const c = G.safeSpot(st, P.x, P.y, st._cdist ? (x, y) => st._cdist[y * st.map.w + x] : null);
+    if (st.carry) { const d = c || [P.x, P.y]; st.ground.push({ x: d[0], y: d[1], item: st.carry }); G.log(st, `${st.carry.name}從你手裡滑了出去，卡在崖邊。`, 'warn'); st.carry = null; st.droppedT = st.turn; }
+    if (c) { P.x = c[0]; P.y = c[1]; }
+    G.log(st, msg, 'bad');
+    G.emit('shake', { n: 6 });
+    G.addDread(st, 5);
   };
   const flask0 = G.drinkFlask;
   G.drinkFlask = function (st) {
@@ -431,8 +466,9 @@
         held.push(st.ground.splice(i, 1)[0]);
       }
     }
+    const back = [];
     for (const g of held) {
-      if (g.item.kind !== 'quest' || st.carry || st.droppedT === st.turn) { st.ground.push(g); continue; }
+      if (g.item.kind !== 'quest' || st.carry || st.droppedT === st.turn) { back.push(g); continue; }
       st.carry = g.item;
       G.log(st, `你抱起了${g.item.name}。雙手被佔住了——無法施放技能。`, 'r3');
       G.emit('pickup', { x: P.x, y: P.y, r: 3 });
@@ -441,7 +477,10 @@
       if (g.item.ambush && !g.item.ambushed) { g.item.ambushed = 1; G.ambush(st, g.item.ambush); }
       G.campRefreshObjective(st);
     }
+    // the original pickup must never see what we left on the floor (it would swallow heavy things into the story or oil into the bag)
     pick0(st);
+    for (const g of back) st.ground.push(g);
+    if (back.some((g) => g.item.heavy) && st.carry) G.log(st, `你的手上已經抱著${st.carry.name}了。`, 'warn');
   };
   G.dropCarry = function (st) {
     const P = G.P(st);
@@ -500,9 +539,11 @@
       const o = G.entAt(st, x, y);
       if (o && o !== P && !G.isFlying(st, o)) G.kill(st, o, { by: 'env', kind: 'fall' });
       st.ground = st.ground.filter((g) => !(g.x === x && g.y === y && g.item.kind !== 'quest'));
-      for (const g of st.ground) if (g.x === x && g.y === y && g.item.kind === 'quest') { g.item.lost = 1; }
+      for (const g of st.ground) if (g.x === x && g.y === y && g.item.kind === 'quest') {
+        const sp = G.safeSpot(st, x, y, (qx, qy) => dist[qy * m.w + qx] > c.front - 1 ? 1e6 : dist[qy * m.w + qx] * 0 + G.cheb(qx, qy, x, y));
+        if (sp) { g.x = sp[0]; g.y = sp[1]; G.log(st, `${g.item.name}隨著碎石滾向出口的方向。`, 'warn'); }
+      }
     }
-    st.ground = st.ground.filter((g) => !g.item.lost);
     if (G.tile(st, P.x, P.y) === T.CHASM) {
       let best = null, bd = 1e9;
       for (let i = 0; i < dist.length; i++) {
@@ -512,9 +553,8 @@
         const dd = G.cheb(x, y, P.x, P.y) * 10 + dist[i];
         if (dd < bd) { bd = dd; best = [x, y]; }
       }
-      G.log(st, '腳下的地面塌了！你抓住崖邊，爬了上來。', 'bad');
       G.damage(st, P, Math.ceil(P.mhp * 0.3), { by: 'env', kind: 'fall', noScale: true });
-      if (best && !P.dead) { P.x = best[0]; P.y = best[1]; }
+      if (!P.dead) { if (best) { P.x = best[0]; P.y = best[1]; } G.log(st, '腳下的地面塌了！你抓住崖邊，爬了上來。', 'bad'); }
     }
     if (st.turn % 2 === 0) G.emit('shake', { n: 3 });
   };
@@ -665,8 +705,12 @@
             }
             G.cleanup(st);
             st.ground = st.ground.filter((g) => !(g.y === y && g.x >= Math.min(px, sx) && g.x <= Math.max(px, sx)));
-            G.mkObj(st, 'boulder', bx, y);
+            const bo = G.mkObj(st, 'boulder', bx, y);
             st.plates.push([px, y]);
+            st.plateHome = st.plateHome || []; st.plateHome.push([bo.id, bx, y]);
+            let lv = null;
+            for (const yy of [y - 1, y + 1]) { if (lv) break; if (yy <= r.y - 1 || yy >= r.y + r.h) continue; const lx = sx; if (m.t[yy * W + lx] !== T.WALL && !G.TERR[m.t[yy * W + lx]].hazard && m.t[yy * W + lx] !== T.CHASM && m.t[yy * W + lx] !== T.LAVA && !G.entAt(st, lx, yy)) lv = [lx, yy]; }
+            if (lv) G.mkObj(st, 'lever', lv[0], lv[1]);
             ctx.used.add(r);
             made = true; break;
           }
@@ -708,6 +752,48 @@
     const P = G.P(st), o = G.entAt(st, P.x + D[dir][0], P.y + D[dir][1]);
     if (o && o.kind === 'obj' && o.type === 'wardstone') { G.melee(st, dir); return { ok: true }; }
     return tm0(st, dir);
+  };
+
+  // a boss you already killed does not come back; whatever it left behind is still there
+  const gen0 = G.genFloor;
+  G.genFloor = function (st) {
+    gen0(st);
+    const s = st.mode === 'story' && st.story, z = s && !s.inHub && G.ZONES[s.zone];
+    if (!z || !z.boss || !s.bossDone[z.id]) return;
+    const b = st.ents.find((e) => e.kind === 'enemy' && G.edef(e).boss);
+    if (!b) return;
+    const bx = b.x, by = b.y;
+    for (const e of st.ents) if (e.kind === 'enemy') e.dead = true;
+    G.cleanup(st);
+    G.setT(st, bx, by, T.STAIRS);
+    st.enrageAt = 0;
+    const scene = z.id === 'colossus' ? ['lift', 'lift'] : z.id === 'spire' ? ['aslan', 'aslan'] : null;
+    if (scene && !s.done[scene[1]] && z.needFlag && !G.hasF(st, z.needFlag)) {
+      const sp = G.storyNear(st, bx, by + 2, 1, 1)[0];
+      if (sp) G.mkObj(st, 'npc', sp[0], sp[1], { npc: scene[0], scene: scene[1], qmark: 1 });
+    }
+  };
+  G.pullLever = function (st) {
+    let n = 0;
+    for (const h of st.plateHome || []) {
+      const [id, hx, hy] = h;
+      let b = st.ents.find((o) => o.id === id && !o.dead);
+      if (!b) {
+        // it fell into the dark: the chains drag up a new one
+        if (G.entAt(st, hx, hy)) continue;
+        b = G.mkObj(st, 'boulder', hx, hy); h[0] = b.id; n++;
+        G.emit('text', { x: hx, y: hy, t: '新的巨石', c: '#d8b070' });
+        continue;
+      }
+      if ((st.plates || []).some(([x, y]) => x === b.x && y === b.y)) continue;
+      if (b.x === hx && b.y === hy) continue;
+      const occ = G.entAt(st, hx, hy);
+      if (occ && occ !== b) continue;
+      b.x = hx; b.y = hy; n++;
+      G.emit('text', { x: hx, y: hy, t: '歸位', c: '#d8b070' });
+    }
+    G.emit('shake', { n: 3 });
+    return n ? `鎖鏈嘎嘎作響，${n} 塊巨石被拉回了原位。` : '鎖鏈動了一下，但沒有巨石需要歸位（或原位被什麼東西擋住了）。';
   };
 
   // ================================================================ consumables
