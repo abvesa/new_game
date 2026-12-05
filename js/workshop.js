@@ -166,7 +166,8 @@
     if (!o.mstock) {
       const R = { rng: G.hash(st.seed, o.id * 31 + st.depth, 777) };
       const keys = G.shuffle(R, G.MAT_ORDER.slice()).slice(0, 6);
-      o.mstock = keys.map((k) => ({ k, n: G.MATS[k].r >= 3 ? 1 : G.MATS[k].r === 2 ? 2 : 4, p: Math.round(G.MATS[k].price * (1 + st.depth * 0.03)) }));
+      const disc = st.boons.indexOf('pact_fallen') >= 0 ? 0.8 : 1;
+      o.mstock = keys.map((k) => ({ k, n: G.MATS[k].r >= 3 ? 1 : G.MATS[k].r === 2 ? 2 : 4, p: Math.round(G.MATS[k].price * (1 + st.depth * 0.03) * disc) }));
     }
     const render = () => {
       let h = `<h2>流浪商人</h2><p class="sub">「深淵裡什麼都能買到……只要你付得起。」　你有 <b class="gold">${st.gold}</b> 金幣・背包空位 ${st.inv.bag.filter((x) => !x).length}</p><h3>貨架</h3><div class="shop">`;

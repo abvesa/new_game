@@ -104,6 +104,17 @@
     host: { name: '菌巢', glyph: 'H', color: '#c888e8', hp: 6, dmg: 0, ai: 'summoner', summon: 'sporeling', cd: 3, stationary: true, tier: 4, cost: 3, desc: '固定不動。每 3 回合孵化一隻孢子蟲。' },
     voidwalker: { name: '虛空行者', glyph: 'V', color: '#b878ff', hp: 4, dmg: 1, ai: 'ranged', range: 6, fx: 'banish', tier: 4, cost: 2, desc: '射出虛空彈（射程 6）：命中的單位沿彈道方向被放逐 3 格——可能落入深淵、熔岩或尖刺。' },
   };
+  // story-only enemies (tier 0: never spawned by normal floor generation)
+  Object.assign(G.ENEMIES, {
+    zealot: { name: '灰燼狂信者', glyph: 'z', color: '#e0c080', hp: 4, dmg: 2, ai: 'melee', fx: 'fire', tier: 0, cost: 2, story: 1, desc: '灰燼教團的狂信者。攻擊會點燃目標。' },
+    hound: { name: '灰燼獵犬', glyph: 'h', color: '#b09070', hp: 3, dmg: 2, ai: 'melee', speed: 2, tier: 0, cost: 1, story: 1, desc: '教團養的獵犬，聞得到刻印的味道。每回合移動 2 格。' },
+    chorister: { name: '低語信徒', glyph: 'c', color: '#b890ff', hp: 3, dmg: 2, ai: 'ranged', range: 5, fx: 'banish', tier: 0, cost: 2, story: 1, desc: '聖歌團的信徒。射出虛空彈，把命中的單位放逐 3 格。' },
+    exileFoe: { name: '流亡戰士', glyph: 'e', color: '#d09060', hp: 5, dmg: 2, ai: 'melee', tier: 0, cost: 2, story: 1, desc: '燼火營地的戰士。他們曾經是祭品，現在只想保護彼此。' },
+    lisFoe: { name: '莉絲', glyph: 'L', color: '#e8a060', hp: 9, dmg: 2, ai: 'ranged', range: 6, fx: 'bleed', tier: 0, cost: 3, story: 1, desc: '燼火斥候。她的箭會造成流血。' },
+    seranFoe: { name: '審判官瑟蘭', glyph: 'S', color: '#f0e0b0', hp: 24, dmg: 3, ai: 'ranged', range: 6, fx: 'fire', heavy: true, tier: 0, cost: 5, story: 1, desc: '灰燼教團的審判官。提燈裡燒著歷代祭品的名字。' },
+    kaenFoe: { name: '卡恩', glyph: 'K', color: '#d09060', hp: 20, dmg: 3, ai: 'melee', pattern: 'arc', heavy: true, tier: 0, cost: 5, story: 1, desc: '燼火營地的獨臂老兵。橫掃面前 3 格。' },
+    hollowFoe: { name: '空殼騎士', glyph: 'H', color: '#a8b0c0', hp: 14, dmg: 3, ai: 'melee', shield: true, tier: 0, cost: 4, story: 1, desc: '某一年的刻印者留下的空殼。持盾。' },
+  });
   G.BOSSES = {
     regent: { name: '骨冠領主', glyph: 'R', color: '#f4e4b4', hp: 28, dmg: 3, ai: 'regent', boss: true, desc: '首領。循環施展：十字貫穿斬（生命低於一半時變為八方向）→ 召喚骨僕 → 逼近並橫掃。' },
     eye: { name: '深淵之眼', glyph: 'Θ', color: '#ff5f70', hp: 34, dmg: 3, ai: 'eye', boss: true, flying: true, desc: '首領。漂浮的巨眼。循環施展：扇形貫穿光束 → 對你周圍 3x3 降下火雨並召喚小鬼 → 瞬移。' },
@@ -114,6 +125,12 @@
   G.ALLIES = {
     captive: { name: '獲救的傭兵', glyph: '@', color: '#80e8a0', hp: 8, dmg: 2, desc: '你的盟友。會主動攻擊相鄰的敵人（立即生效），否則朝最近的敵人前進。敵人也會攻擊它。小心別用技能誤傷它。' },
     decoy: { name: '符文誘餌', glyph: '◇', color: '#a0d0ff', hp: 3, dmg: 0, desc: '敵人會優先攻擊誘餌。持續數回合，消散或被擊破時釋放技能效果。' },
+    lis: { name: '莉絲', glyph: 'L', color: '#e8a060', hp: 8, dmg: 2, range: 6, desc: '燼火斥候。會從遠處射擊直線上的敵人。' },
+    kaenAlly: { name: '卡恩', glyph: 'K', color: '#d09060', hp: 16, dmg: 3, desc: '燼火營地的獨臂老兵，為你而戰。' },
+    exile: { name: '流亡戰士', glyph: 'e', color: '#d09060', hp: 7, dmg: 2, desc: '燼火營地的戰士。' },
+    seranAlly: { name: '審判官瑟蘭', glyph: 'S', color: '#f0e0b0', hp: 16, dmg: 3, range: 6, desc: '灰燼教團的審判官，此刻站在你這邊。' },
+    zealotAlly: { name: '灰燼狂信者', glyph: 'z', color: '#e0c080', hp: 6, dmg: 2, desc: '教團派來護送你的狂信者。' },
+    choristerAlly: { name: '低語信徒', glyph: 'c', color: '#b890ff', hp: 5, dmg: 2, range: 5, desc: '聖歌團派來迎接容器的信徒。' },
     skeleton: { name: '骷髏戰士', glyph: 's', color: '#c8f0d0', hp: 4, dmg: 2, desc: '你從屍體喚起的骷髏。主動攻擊敵人，攻擊附帶喚屍技能的支援效果。樓層結束時崩解。' },
   };
   G.PLAYER_DEF = { name: '你', color: '#f0c060' };
@@ -133,6 +150,7 @@
     shrine: { name: '祝福神龕', color: '#9ae4ff', interact: 'shrine', desc: '選擇一項持續整趟冒險的祝福。' },
     merchant: { name: '流浪商人', color: '#f4d070', interact: 'merchant', desc: '用金幣交易物品與服務。' },
     event: { name: '奇異之物', color: '#c8a8ff', interact: 'event', desc: '走向它來調查。' },
+    npc: { name: '人物', color: '#e8d8b0', interact: 'npc', desc: '走向對方來交談。你也可以選擇拔劍。' },
   };
 
   // ================================================================ elite affixes
@@ -437,6 +455,14 @@
     architect: { name: '建築師', desc: '你造出的石牆與裂隙多持續 2 回合；撞擊傷害 +1。', aff: [['wallDur', 2], ['collision', 1]] },
     trapper: { name: '陷阱大師', desc: '符文陷阱上限 +2；技能射程 +1。', aff: [['trapMax', 2], ['range', 1]] },
   };
+
+  // pacts & curses granted by the story (never offered by shrines)
+  Object.assign(G.BOONS, {
+    pact_order: { name: '灰燼之誓', hidden: 1, desc: '教團的庇護：血瓶上限 +1，每層回溯 +1，受到的火焰傷害 -2。', aff: [['flaskMax', 1], ['undo', 1], ['resFire', 2]] },
+    pact_choir: { name: '低語之契', hidden: 1, desc: '沉睡者的力量：你造成的所有傷害 +2，最大生命 -15%。', aff: [['allDmg', 2], ['maxHpPct', -15]] },
+    pact_fallen: { name: '燼火之盟', hidden: 1, desc: '流亡者的情誼：最大生命 +10%，擊殺回復 1 生命，商人價格 -20%。', aff: [['maxHpPct', 10], ['killHeal', 1]] },
+    oathbreaker: { name: '背誓者', hidden: 1, desc: '你違背了誓言。每違背一個，受到的傷害 +10%。', aff: [] },
+  });
 
   // ================================================================ origins & unlocks
   G.ORIGINS = {

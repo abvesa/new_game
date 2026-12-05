@@ -294,11 +294,13 @@
     if (e.kind === 'ally') {
       G.emit('die', { x, y, color: d.color, id: e.id, ekind: 'ally', etype: e.type });
       if (e.type === 'decoy' && e.sk) G.decoyBurst(st, e);
+      else if (e.sid && G.storyAllyDeath) G.storyAllyDeath(st, e);
       else G.log(st, `${d.name}倒下了。`, 'bad');
       return;
     }
     // ---- enemy died
     st.stats.kills++;
+    if (e.storyId && G.storyOnKill) G.storyOnKill(st, e, src);
     st.floorKills = (st.floorKills || 0) + 1;
     G.emit('die', { x, y, color: d.color, big: !!d.boss, id: e.id, ekind: 'enemy', etype: e.type });
     if (src.charmed) G.combo(st, 'charmkill', x, y);
@@ -885,6 +887,8 @@
     }
     for (const b of st.boons) for (const [k, v] of G.BOONS[b].aff) add(k, v);
     if (G.ascMods) G.ascMods(st, add);
+    if (G.storyMods) G.storyMods(st, add);
+    if (st.story && st.story.broken) add('dmgTakenPct', 10 * st.story.broken);
     if (m.leg_bloodPact) { add('maxHp', -6); add('cdr', 1); }
     if (m.leg_frostHeart) add('freezeDur', 1);
     if (m.leg_unmoving) add('waitBlock', 4);
@@ -1206,11 +1210,21 @@
       if (!foes.length) continue;
       foes.sort((p, q) => G.cheb(p.x, p.y, a.x, a.y) - G.cheb(q.x, q.y, a.x, a.y) || p.id - q.id);
       const f = foes[0];
+      const ad = G.ALLIES[a.type];
+      if (ad.range && G.cheb(f.x, f.y, a.x, a.y) > 1) {
+        let shot = null;
+        for (let k = 0; k < 8 && !shot; k++) { const r = G.traceLine(st, a.x, a.y, k, ad.range, a, false); const t = r.ents[0]; if (t && G.isFoe(t)) shot = { t, r, k }; }
+        if (shot) {
+          G.emit('eproj', { x0: a.x, y0: a.y, x1: shot.t.x, y1: shot.t.y, c: ad.color, id: a.id });
+          G.damage(st, shot.t, a.adm || (ad.dmg + G.mod(st, 'allyDmg')), { by: 'ally', kind: 'attack', ox: a.x, oy: a.y });
+          continue;
+        }
+      }
       if (G.cheb(f.x, f.y, a.x, a.y) === 1) {
         G.emit('slash', { x: f.x, y: f.y, c: a.type === 'skeleton' ? '#a0f0c0' : '#80e8a0' });
         G.emit('eattack', { id: a.id, x: a.x, y: a.y, dir: G.dirOf(f.x - a.x, f.y - a.y) });
         if (a.sk) G.hitEntity(st, Object.assign({}, a.sk, { _hit: null }), f, { dmg: a.adm || 1, ox: a.x, oy: a.y, pushDir: G.dirOf(f.x - a.x, f.y - a.y) });
-        else G.damage(st, f, G.ALLIES[a.type].dmg + G.mod(st, 'allyDmg'), { by: 'ally', kind: 'attack', ox: a.x, oy: a.y });
+        else G.damage(st, f, a.adm || (G.ALLIES[a.type].dmg + G.mod(st, 'allyDmg')), { by: 'ally', kind: 'attack', ox: a.x, oy: a.y });
         continue;
       }
       const dist = G.distMap(st, f.x, f.y);
@@ -1299,6 +1313,7 @@
     G.emit('shake', { n: 14 });
     for (const o of st.ents) if (o.kind === 'enemy' && !o.dead && o !== e) G.kill(st, o, { by: 'env', kind: 'fall' });
     if (st.depth === 10) st.victory = true;
+    if (G.storyBossDeath) G.storyBossDeath(st);
     G.log(st, '首領的殘骸散落著閃耀的通貨。', 'good');
   };
 

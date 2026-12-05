@@ -438,3 +438,53 @@ body.mobile .toast .sub { display: none; }
 body.mobile .toast.mini { padding: 2px 9px; font-size: 11px; align-self: center; width: auto; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
 body.mobile .toast.hint { font-size: 11.5px; max-height: 6em; }
 body.mobile .toast.out { transform: translateY(6px); }
+/* ===================================================== story */
+.scene { max-width: 640px; margin: 0 auto; }
+.sc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.sc-pt { width: 84px; height: 84px; border: 1px solid #4a3a56; border-radius: 4px; box-shadow: 0 0 20px rgba(0, 0, 0, .7); flex: none; }
+.sc-name { font-family: var(--serif); font-size: 20px; font-weight: bold; letter-spacing: 2px; }
+.sc-title { color: var(--dim); font-size: 12px; margin-top: 2px; }
+.sc-text { font-family: var(--serif); font-size: 14.5px; line-height: 1.9; color: #ddd2c2; }
+.sc-text p { margin: 0 0 10px; }
+.scene .choices { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.scene .choice { text-align: left; padding: 9px 14px; font-family: var(--serif); font-size: 14px; background: #1a1220; border-color: #4a3456; }
+.scene .choice:hover:not(:disabled) { border-color: #c8a060; background: #261a20; }
+.scene .choice small { color: #8a7080; margin-left: 6px; font-family: sans-serif; font-size: 11px; }
+.sc-leave { text-align: center; font-size: 11px; margin-top: 8px; }
+.prologue h2 { text-align: center; letter-spacing: 6px; }
+.prologue .sc-text { text-align: center; font-size: 16px; line-height: 2.1; }
+#card { position: absolute; left: 0; right: 0; top: 22%; text-align: center; pointer-events: none; opacity: 0; z-index: 4; }
+#card.show { animation: tcard 4.2s ease forwards; }
+@keyframes tcard { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+#card .tc-1 { font-family: var(--serif); color: #a89878; letter-spacing: 8px; font-size: 13px; text-shadow: 0 2px 6px #000; }
+#card .tc-2 { font-family: var(--serif); font-size: 34px; letter-spacing: 12px; font-weight: bold; margin: 4px 0; text-shadow: 0 0 24px rgba(0, 0, 0, .9), 0 2px 0 #000; }
+#card .tc-3 { font-family: var(--serif); color: #c8b8c8; font-style: italic; font-size: 14px; max-width: 80%; margin: 0 auto; text-shadow: 0 2px 8px #000, 0 0 2px #000; }
+#hud .hobj { border-color: #6a5a2a; color: #f0dca0; font-family: var(--serif); max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.iconbtn.fatebtn { font-family: var(--serif); font-size: 11px; padding: 2px 8px; margin-right: 4px; background: #241a10; border-color: #7a5a2a; color: #f0d8a0; }
+.log .l.lc-omen { color: #b898c8; font-style: italic; font-family: var(--serif); }
+.jr h3 { margin: 14px 0 6px; }
+.jr-obj { background: #1c1408; border: 1px solid #6a4a1a; color: #f0d8a0; padding: 8px 12px; border-radius: 3px; font-family: var(--serif); }
+.jr-you { line-height: 1.7; }
+.jr-mem p { margin: 4px 0; color: #c8bca8; font-family: var(--serif); font-style: italic; line-height: 1.6; }
+.jr-fac .fac { margin-bottom: 8px; display: grid; grid-template-columns: 90px 1fr 50px; gap: 4px 8px; align-items: center; }
+.jr-fac .fac .dim { grid-column: 1 / -1; font-size: 11px; }
+.fbar { height: 8px; background: #1a1220; border: 1px solid #3a2a46; border-radius: 4px; overflow: hidden; }
+.fbar i { display: block; height: 100%; }
+.jr-pacts { margin-top: 6px; line-height: 1.8; font-size: 12px; }
+.jr-npc { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.jr-npc i { font-style: normal; font-size: 11px; }
+.jr-oath div { margin: 3px 0; }
+.jr-oath .good { color: #a0e0a0; }
+.jr-twist { color: #e0b0ff; font-family: var(--serif); }
+.jr-log div { margin: 3px 0; font-size: 12px; line-height: 1.6; }
+.ending { text-align: center; font-family: var(--serif); }
+.ending .en-k { letter-spacing: 10px; color: #a89878; font-size: 13px; }
+.ending h2 { font-size: 34px; letter-spacing: 14px; margin: 6px 0 14px; }
+.ending p { line-height: 2; color: #e0d4c0; font-size: 15px; }
+.ending .en-meta { font-family: sans-serif; font-size: 12px; margin-top: 10px; }
+.m-obj { font-size: 11px; color: #f0dca0; font-family: var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+body.mobile #card { top: 18%; }
+body.mobile #card .tc-2 { font-size: 28px; }
+body.mobile .sc-text { font-size: 14px; line-height: 1.8; }
+body.mobile .sc-pt { width: 64px; height: 64px; }
+body.mobile #hud .hobj { display: none; }

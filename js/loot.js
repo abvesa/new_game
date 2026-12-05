@@ -123,7 +123,8 @@
       G.genItem(st, { kind: G.pick(st, ['weapon', 'armor', 'helm']), bonus: b }),
       G.genItem(st, { kind: G.pick(st, ['gloves', 'boots', 'amulet', 'ring']), bonus: b }),
     ];
-    return stock.map((item) => ({ item, price: Math.round(G.price(item) * (1 + st.depth * 0.05)) }));
+    const disc = st.boons.indexOf('pact_fallen') >= 0 ? 0.8 : 1;
+    return stock.map((item) => ({ item, price: Math.round(G.price(item) * (1 + st.depth * 0.05) * disc) }));
   };
 
   // ---------------------------------------------------------------- inventory ops
@@ -375,6 +376,7 @@
     P.hp = P.mhp;
     st.undo = G.floorUndo(st);
     st.biome = G.chance(st, 0.5) ? 'crypt' : 'mire';
+    if (G.storyInit) G.storyInit(st, st);
     G.discover('biomes', st.biome);
     G.genFloor(st);
     G.log(st, `${o.name}踏入了深淵。`, 'depth');

@@ -7,7 +7,7 @@
   const META_KEY = 'sigil_meta_v1', RUN_KEY = 'sigil_run_v3';
 
   // ================================================================ meta
-  UI.defaultMeta = () => ({ settings: { master: 0.8, music: 0.55, sfx: 0.8, mute: false }, shards: 0, unlocked: [], codex: { biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {}, tierMax: 0, tier: 0 });
+  UI.defaultMeta = () => ({ settings: { master: 0.8, music: 0.55, sfx: 0.8, mute: false }, shards: 0, unlocked: [], codex: { endings: {}, biomes: {}, enemies: {}, elites: {}, cores: {}, supports: {}, legends: {}, combos: {}, mutators: {} }, best: { depth: 0 }, runs: 0, wins: 0, hints: {}, daily: {}, tierMax: 0, tier: 0 });
   UI.loadMeta = function () {
     let m = null;
     try { m = JSON.parse(localStorage.getItem(META_KEY)); } catch (e) { m = null; }
@@ -30,8 +30,8 @@
   UI.perks = function () { const p = {}; for (const u of G.UNLOCKS) if (u.kind === 'perks' && unlocked(u.id)) p[u.key] = 1; return p; };
   UI.originOk = (o) => G.BASE_POOL.origins.indexOf(o) >= 0 || unlocked('o_' + o);
 
-  const KIND_NAMES = { biomes: '地域', enemies: '敵人', elites: '精英詞綴', cores: '核心符文', supports: '支援符文', legends: '傳奇', combos: '連鎖反應', mutators: '變異' };
-  const codexSrc = (kind) => ({ biomes: G.BIOMES, enemies: Object.assign({}, G.ENEMIES, G.BOSSES), elites: G.ELITES, cores: G.CORES, supports: G.SUPPORTS, legends: G.LEGENDS, combos: G.COMBOS, mutators: G.MUTATORS })[kind];
+  const KIND_NAMES = { endings: '結局', biomes: '地域', enemies: '敵人', elites: '精英詞綴', cores: '核心符文', supports: '支援符文', legends: '傳奇', combos: '連鎖反應', mutators: '變異' };
+  const codexSrc = (kind) => ({ endings: G.ENDINGS, biomes: G.BIOMES, enemies: Object.assign({}, G.ENEMIES, G.BOSSES), elites: G.ELITES, cores: G.CORES, supports: G.SUPPORTS, legends: G.LEGENDS, combos: G.COMBOS, mutators: G.MUTATORS })[kind];
   UI.coreDesc = function (key) {
     const c = G.CORES[key];
     return c.desc({ core: key, dmg: c.dmg || 0, range: c.range || 0, push: c.push || 0, dur: c.dur || 0, cd: c.cd, fork: 0 });
@@ -147,6 +147,8 @@
       return `<div class="tt-name" style="color:#f0c060">你（${esc(G.ORIGINS[st.origin].name)}）</div><div>生命 ${e.hp}/${e.mhp}${e.block ? `・格擋 ${e.block}` : ''}</div>${statusLine(e)}`;
     }
     if (e.kind === 'ally') return `<div class="tt-name" style="color:${d.color}">${esc(d.name)}</div><div>生命 ${e.hp}/${e.mhp}${e.timer ? `・剩餘 ${e.timer} 回合` : ''}</div>${statusLine(e)}<div class="tt-body">${esc(d.desc)}</div>`;
+    if (e.kind === 'obj' && e.type === 'npc') { const N = G.NPCS[e.npc] || {}; return `<div class="tt-name" style="color:${N.color}">${esc(N.name || '人物')}</div><div class="tt-sub">${esc(N.title || '')}</div><div class="tt-body">${e.used ? '已經沒有什麼好說的了。' : '走向對方來交談。'}</div>`; }
+    if (e.kind === 'ally' && e.sid && G.NPCS[e.sid]) return `<div class="tt-name" style="color:${d.color}">${esc(d.name)}</div><div>生命 ${e.hp}/${e.mhp}</div>${statusLine(e)}<div class="tt-body">${esc(d.desc)}</div>`;
     if (e.kind === 'obj') return `<div class="tt-name" style="color:${d.color}">${esc(e.type === 'event' && G.EVENTS[e.event] ? G.EVENTS[e.event].title : d.name)}</div><div class="tt-body">${esc(d.desc)}</div>`;
     let h = `<div class="tt-name" style="color:${e.elite.length ? '#f2d256' : d.color}">${esc(G.ename(e))}</div><div>生命 ${e.hp}/${e.mhp}${e.block ? `・護盾 ${e.block}` : ''}${d.dmg ? `・攻擊 ${G.eDmg(st, e, d.dmg)}` : ''}</div>`;
     h += `<div class="tt-intent">意圖：${esc(G.intentText(st, e))}</div>`;
@@ -235,7 +237,7 @@
     let h = `<div class="sec top"><div class="toprow">
       <div class="orbwrap" data-tip="txt:${encodeURIComponent('生命。歸零時冒險結束。')}"><canvas class="orbcv" width="88" height="88"></canvas><div class="orbtxt">${P.hp}<small>/${P.mhp}</small></div></div>
       <div class="topinfo">
-      <div class="row1"><span class="origin">${esc(G.ORIGINS[st.origin].name)}</span><span><button class="iconbtn ascbtn ${st.ascPts ? 'glow' : ''}" data-act="ascend">昇華${st.ascPts ? ' +' + st.ascPts : ''}</button><button class="iconbtn" data-act="settings" title="音效設定">♪</button></span></div>
+      <div class="row1"><span class="origin">${esc(st.story && st.story.mem >= 4 ? st.story.tname : G.ORIGINS[st.origin].name)}</span><span>${st.story ? '<button class="iconbtn fatebtn" data-act="journal">命運</button>' : ''}<button class="iconbtn ascbtn ${st.ascPts ? 'glow' : ''}" data-act="ascend">昇華${st.ascPts ? ' +' + st.ascPts : ''}</button><button class="iconbtn" data-act="settings" title="音效設定">♪</button></span></div>
       <div class="depth">${st.depth > 10 ? '無盡深淵' : '深淵'} 第 ${st.depth} 層・<span class="b-${st.biome}">${G.BIOMES[st.biome].name}</span>${st.tier ? `・<span class="tierc">階級 ${G.roman(st.tier)}</span>` : ''}</div>
       <div class="chips">
         <span class="chip blk" data-tip="txt:${encodeURIComponent('格擋：在敵人行動時抵擋傷害，你的下回合開始時歸零。')}">格擋 ${P.block}</span>
@@ -287,7 +289,8 @@
   UI.renderHud = function () {
     const st = UI.st; if (!st) return;
     const awake = st.ents.filter((e) => e.kind === 'enemy' && e.awake && !e.dead && G.lastVis && G.lastVis[e.y * st.map.w + e.x]).length;
-    let h = `<span class="hd">第 ${st.depth} 層</span><span class="hb b-${st.biome}" data-tip="txt:${encodeURIComponent(G.BIOMES[st.biome].desc)}">${G.BIOMES[st.biome].name}</span><span class="ht">回合 ${st.turn}</span>`;
+    let h = st.story && st.story.obj ? `<span class="hobj" data-act-hud="journal" data-tip="txt:${encodeURIComponent('目前的目標（按 O 查看命運）：' + st.story.obj)}">◈ ${esc(st.story.obj)}</span>` : '';
+    h += `<span class="hd">第 ${st.depth} 層</span><span class="hb b-${st.biome}" data-tip="txt:${encodeURIComponent(G.BIOMES[st.biome].desc)}">${G.BIOMES[st.biome].name}</span><span class="ht">回合 ${st.turn}</span>`;
     const allies = st.ents.filter((e) => e.kind === 'ally' && !e.dead).length;
     if (allies) h += `<span class="hal">盟友・${allies}</span>`;
     if (st.reward && G.REWARDS[st.reward]) h += `<span class="hrew" data-tip="rew:${st.reward}">${G.REWARDS[st.reward].name}</span>`;
@@ -391,6 +394,7 @@
     UI.saveRun(); UI.renderSide();
     G.A.play('descend');
     UI.music();
+    UI.titleCard(st);
     if (G.isBossDepth(st.depth)) UI.toast(`<b>首領層</b>：${esc(G.BOSSES[G.bossTypeFor(st.depth)].name)}在等待著你。`, 'bad', 5000);
     if (st.depth > (UI.meta.best.depth || 0)) { UI.meta.best.depth = st.depth; UI.saveMeta(); }
   };
@@ -603,6 +607,7 @@
     if (d.interact === 'shrine') return UI.openShrine(o);
     if (d.interact === 'merchant') return UI.openMerchant(o);
     if (d.interact === 'event') return UI.openEvent(o);
+    if (d.interact === 'npc') return UI.openStory(o);
     if (G.useObject(st, o)) { UI.saveRun(); UI.renderSide(); }
   };
   UI.openDescent = function () {
@@ -648,7 +653,7 @@
     G.A.play('victory');
     let unl = '';
     if (!st.daily && (st.tier || 0) >= (UI.meta.tierMax || 0)) { UI.meta.tierMax = (st.tier || 0) + 1; UI.saveMeta(); unl = `<br><br><b class="gold">解鎖了深淵階級 ${G.roman(UI.meta.tierMax)}。</b>更深的黑暗，更好的戰利品。`; }
-    UI.openModal(`<h2 class="gold">深淵之眼閉上了</h2><p class="story">你擊敗了第十層的守門者。<br>傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br><br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？${unl}</p>
+    UI.openModal(`${st.story ? UI.endingHTML(st) : '<h2 class="gold">深淵之眼閉上了</h2>'}<p class="story">${st.story ? '' : '你擊敗了第十層的守門者。<br>'}傳說在此止步——但階梯仍向下延伸，通往沒有盡頭的黑暗。<br>在<b>無盡深淵</b>中，每一層都會帶著更多變異。你能走多深？${unl}</p>
       <div class="btns"><button data-act="cont" class="primary">繼續深入無盡深淵</button><button data-act="retire">凱旋而歸（結束冒險，額外 +40 記憶碎片）</button></div>`, (act) => {
       if (act === 'cont') { UI.closeModal(); UI.meta.wins++; UI.saveMeta(); }
       if (act === 'retire') { UI.meta.wins++; st.retired = true; st.over = true; UI.closeModal(); UI.onDeath(); }
@@ -818,6 +823,7 @@
     G.R.snap(UI.st);
     UI.saveRun(); UI.renderSide();
     UI.music();
+    if (UI.st.story) UI.openPrologue();
     if (UI.mobile) UI.hint('start_m', '<b>歡迎來到深淵。</b>回合制：你行動一次，敵人才行動一次。<br><b>滑動</b>移動一步・<b>點相鄰格</b>移動或攻擊・<b>點遠處</b>自動前往・<b>長按</b>查看任何東西。<br>點技能 → 點目標看<b>預覽</b> → 再點一次施放。');
     else UI.hint('start', '<b>歡迎來到深淵。</b>這是一個回合制遊戲：你行動一次，敵人才行動一次。<br>按 <b>1–4</b> 瞄準技能，滑鼠指向會<b>預覽結果</b>，點擊施放。按 <b>?</b> 查看完整說明。');
   };
@@ -945,6 +951,7 @@
       case 'x': UI.startExplore(); break;
       case 'i': UI.openCraft(null); break;
       case 'p': UI.openAscend(); break;
+      case 'o': UI.openJournal(); break;
       case 'm': UI.showMap = !UI.showMap; break;
       case '>': case 'g': UI.goStairs(); break;
       case '?': case '/': UI.openModal(UI.helpHTML(), () => {}, { wide: true }); break;
@@ -1110,6 +1117,7 @@
       if (act === 'settings') { UI.openSettings(); return; }
       if (act === 'craft') { UI.openCraft(null); return; }
       if (act === 'ascend') { UI.openAscend(); return; }
+      if (act === 'journal') { UI.openJournal(); return; }
       if (act === 'closesheet') { UI.closeSheet(); return; }
       if (UI.mobile && (act === 'skill' || act === 'sock')) {
         e.stopPropagation();
@@ -1122,6 +1130,7 @@
       if (act === 'bag') UI.itemMenu('bag', +el.dataset.i, e);
       if (act === 'gear') UI.itemMenu('gear', el.dataset.s, e);
     });
+    $('#hud').addEventListener('click', (e) => { if (e.target.closest('[data-act-hud="journal"]')) UI.openJournal(); });
     $('#side').addEventListener('contextmenu', (e) => {
       const el = e.target.closest('[data-act="skill"]'); if (!el || !UI.st) return;
       e.preventDefault(); UI.itemMenu('skill', +el.dataset.i, e);

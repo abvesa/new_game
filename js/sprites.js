@@ -894,6 +894,111 @@
   O.event = (c, a, e) => (EV[e && e.event] || EV.statue)(c, a, e);
   O.shrineUsed = O.shrine;
 
+
+  // ================================================================ story cast
+  const NPC = S.NPC = {};
+  const look = (o) => Object.assign({ cloak: '#5a2a24', weapon: 'fist', wRar: 0, armor: 'leather', aRar: 0, amulet: null, elem: null, legendary: 0, helm: null, hRar: 0 }, o);
+  NPC.prisoner = (c, a) => {
+    c.save(); c.translate(0, 0.08); c.scale(1, 0.92);
+    S.hero(c, Object.assign({}, a, { atk: 0, step: 0 }), look({ cloak: '#3a3430', armor: 'robe', weapon: 'fist' }), null);
+    c.restore();
+    for (const sx of [-1, 1]) { ln(c, sx * 0.12, -0.08, sx * 0.42, -0.3, '#6a6a70', 0.025); for (let i = 1; i < 5; i++) circ(c, sx * (0.12 + i * 0.07), -0.08 - i * 0.055, 0.018, '#8a8a90', 0.008); }
+    circ(c, -0.12, -0.06, 0.03, '#5a5050', 0.01);
+  };
+  NPC.lis = (c, a) => {
+    S.hero(c, a, look({ cloak: '#7a3a18', armor: 'leather', weapon: 'dagger', helm: 'hood' }), null);
+    c.beginPath(); c.arc(-0.14, -0.05, 0.22, -1.2, 1.2); c.strokeStyle = '#6a4a2a'; c.lineWidth = 0.025; c.stroke();
+    ln(c, -0.06, -0.26, -0.06, 0.16, '#d8d0b0', 0.008);
+    glow(c, 0.0, -0.3, 0.1, '#ff8a3a', 0.25);
+  };
+  NPC.seran = (c, a) => {
+    S.hero(c, a, look({ cloak: '#c8b070', armor: 'plate', aRar: 2, weapon: 'mace' }), null);
+    const fl = 0.7 + 0.3 * Math.sin(a.t * 6);
+    ln(c, -0.2, -0.12, -0.24, 0.08, '#8a7a50', 0.015);
+    poly(c, [-0.29, 0.08, -0.19, 0.08, -0.2, 0.22, -0.28, 0.22], '#d8c890', 0.015);
+    glow(c, -0.24, 0.15, 0.3 * fl, '#fff4d0', 0.75);
+    circ(c, -0.24, 0.15, 0.035, '#ffffff', 0);
+  };
+  NPC.prophet = (c, a) => {
+    const b = Math.sin(a.t * 1.5) * 0.03;
+    glow(c, 0, -0.1 + b, 0.5, '#8a60ff', 0.35);
+    c.beginPath(); c.moveTo(-0.2, 0.34 + b); c.quadraticCurveTo(-0.24, -0.1 + b, -0.1, -0.24 + b); c.lineTo(0.1, -0.24 + b); c.quadraticCurveTo(0.24, -0.1 + b, 0.2, 0.34 + b);
+    for (let i = 0; i < 5; i++) c.lineTo(0.2 - i * 0.1, 0.34 + b + (i % 2 ? -0.05 : 0.02));
+    c.closePath(); c.fillStyle = '#2a1840'; c.fill(); c.strokeStyle = OL; c.lineWidth = 0.025; c.stroke();
+    ell(c, 0, -0.3 + b, 0.1, 0.13, '#f0eee8', 0.025);
+    ln(c, -0.05, -0.33 + b, -0.02, -0.33 + b, '#c8c4bc', 0.008); ln(c, 0.02, -0.33 + b, 0.05, -0.33 + b, '#c8c4bc', 0.008);
+    for (let i = 0; i < 3; i++) { const an = a.t * 0.8 + i * 2.1; circ(c, Math.cos(an) * 0.3, -0.1 + Math.sin(an) * 0.12 + b, 0.02, '#c8a8ff', 0); }
+  };
+  NPC.kaen = (c, a) => {
+    S.hero(c, a, look({ cloak: '#5a3418', armor: 'leather', weapon: 'greatsword' }), null);
+    ell(c, 0.05, -0.24, 0.07, 0.05, '#c8c0b0', 0.01);
+    poly(c, [-0.16, -0.18, -0.1, -0.2, -0.12, -0.05, -0.17, -0.07], '#5a3418', 0.01);
+  };
+  NPC.regent = (c, a, e, st) => { c.save(); c.globalAlpha *= 0.55 + 0.15 * Math.sin(a.t * 3); glow(c, 0, -0.1, 0.5, '#f4e4b4', 0.4); if (M.regent) M.regent(c, a, e, st); c.restore(); };
+  NPC.mirror = (c, a) => {
+    poly(c, [-0.22, 0.36, 0.22, 0.36, 0.24, -0.42, -0.24, -0.42], '#3a2a20', 0.03);
+    const g = c.createLinearGradient(-0.18, -0.38, 0.18, 0.3); g.addColorStop(0, '#9ab8d8'); g.addColorStop(0.5, '#2a3a5a'); g.addColorStop(1, '#c8e0ff');
+    c.fillStyle = g; c.fillRect(-0.18, -0.38, 0.36, 0.7);
+    c.save(); c.globalAlpha = 0.35 + 0.15 * Math.sin(a.t * 2); circ(c, 0, -0.18, 0.07, '#e8f0ff', 0); poly(c, [-0.09, 0.2, 0.09, 0.2, 0.06, -0.08, -0.06, -0.08], '#e8f0ff', 0); c.restore();
+    glow(c, 0, -0.05, 0.4, '#a0c8ff', 0.25);
+  };
+  NPC.gate = (c, a) => {
+    for (let i = 0; i < 4; i++) {
+      const x = -0.33 + i * 0.22, col = ['#c8b890', '#8a60c0', '#8a5030', '#e8e8e8'][i];
+      c.beginPath(); c.moveTo(x - 0.08, 0.36); c.lineTo(x - 0.08, -0.12); c.arc(x, -0.12, 0.08, Math.PI, 0); c.lineTo(x + 0.08, 0.36); c.closePath(); fs(c, '#141018', 0.02);
+      c.strokeStyle = col; c.lineWidth = 0.02; c.stroke();
+      glow(c, x, 0.05, 0.12, col, 0.25 + 0.1 * Math.sin(a.t * 2 + i));
+    }
+  };
+  NPC.ghostchild = (c, a) => { c.save(); c.globalAlpha *= 0.55 + 0.1 * Math.sin(a.t * 2); glow(c, 0, 0, 0.35, '#c8e8ff', 0.5); c.scale(0.7, 0.7); c.translate(0, 0.14); S.hero(c, a, look({ cloak: '#a8c8e8', armor: 'robe' }), { alpha: 1, cloak: '#c8e0ff', body: '#e0f0ff', weapon: false }); c.restore(); };
+  NPC.deserter = (c, a) => { S.hero(c, a, look({ cloak: '#5a5a5a', armor: 'mail', weapon: 'sword' }), null); ln(c, -0.08, -0.15, -0.02, -0.1, '#8a1c24', 0.02); };
+  NPC.oracle = (c, a) => {
+    c.save(); c.translate(0, 0.06); c.scale(0.95, 0.88);
+    S.hero(c, Object.assign({}, a, { atk: 0 }), look({ cloak: '#4a2a5a', armor: 'robe', weapon: 'staff', elem: '#d8b0ff' }), null);
+    c.restore();
+    ln(c, -0.07, -0.27, 0.11, -0.27, '#d8d0c0', 0.04);
+    for (let i = 0; i < 3; i++) circ(c, -0.2 + i * 0.05, 0.33, 0.02, '#e8e0d0', 0.008);
+  };
+  NPC.hollow = (c, a) => { c.save(); c.globalAlpha *= 0.85; S.hero(c, Object.assign({}, a, { step: 0 }), look({ cloak: '#2a2a30', armor: 'plate', weapon: 'sword' }), null); c.restore(); circ(c, 0.03, -0.06, 0.04, '#3a3030', 0.01); glow(c, 0.03, -0.06, 0.12, '#ff6030', 0.3 + 0.2 * Math.sin(a.t * 3)); c.fillStyle = '#000'; c.fillRect(-0.02, -0.34, 0.1, 0.04); };
+  NPC.zealotw = (c, a) => { c.save(); c.translate(0, 0.16); c.rotate(-1.2); c.scale(0.9, 0.9); M.zealot(c, Object.assign({}, a, { atk: 0, step: 0 })); c.restore(); ell(c, 0.05, 0.3, 0.2, 0.05, 'rgba(120,10,20,0.6)', 0); };
+  NPC.initiate = (c, a) => { c.save(); c.scale(0.85, 0.85); c.translate(0, 0.06); M.chorister(c, a); c.restore(); };
+  // story enemies & allies share the cast's look
+  M.zealot = (c, a) => { S.hero(c, a, look({ cloak: '#a89050', armor: 'robe', weapon: 'mace' }), null); glow(c, -0.16, -0.12, 0.16, '#ffb050', 0.4); circ(c, -0.16, -0.12, 0.03, '#ffd080', 0); ln(c, -0.16, -0.1, -0.16, 0.08, '#5a3a20', 0.02); };
+  M.hound = (c, a) => {
+    const b = Math.sin(a.t * 6) * 0.015, lg = Math.sin((a.step || 0) * TAU) * 0.06;
+    ell(c, 0, 0.05 + b, 0.24, 0.11, '#6a5040', 0.03);
+    for (const [x, o] of [[-0.14, lg], [-0.06, -lg], [0.1, lg], [0.17, -lg]]) limb(c, x, 0.1, x + o, 0.34, '#5a4030', 0.04);
+    poly(c, [0.18, -0.02 + b, 0.38 + a.atk * 0.08, 0.03 + b, 0.36 + a.atk * 0.08, 0.1 + b, 0.2, 0.1 + b], '#7a5a48', 0.025);
+    poly(c, [0.22, -0.04 + b, 0.26, -0.14 + b, 0.29, -0.03 + b], '#5a4030', 0.015);
+    circ(c, 0.3, 0.03 + b, 0.018, '#ffd040', 0);
+    ln(c, -0.22, 0.0, -0.34, -0.1, '#6a5040', 0.03);
+  };
+  M.chorister = (c, a) => {
+    const b = Math.sin(a.t * 2) * 0.02;
+    c.beginPath(); c.moveTo(-0.17, 0.36); c.quadraticCurveTo(-0.2, -0.1 + b, -0.06, -0.38 + b); c.lineTo(0.08, -0.38 + b); c.quadraticCurveTo(0.2, -0.1 + b, 0.17, 0.36); c.closePath(); fs(c, '#3a2a50', 0.03);
+    ell(c, 0.02, -0.24 + b, 0.07, 0.08, '#0a0610', 0);
+    glow(c, 0.03, -0.2 + b, 0.12, '#b890ff', 0.7 + 0.3 * Math.sin(a.t * 5));
+    ell(c, 0.03, -0.2 + b, 0.025, 0.03 + a.atk * 0.02, '#e0d0ff', 0);
+  };
+  M.exileFoe = M.exile = (c, a) => S.hero(c, a, look({ cloak: '#7a4a2a', armor: 'leather', weapon: 'axe' }), null);
+  M.lisFoe = M.lis = (c, a) => NPC.lis(c, a);
+  M.seranFoe = M.seranAlly = (c, a) => NPC.seran(c, a);
+  M.kaenFoe = M.kaenAlly = (c, a) => NPC.kaen(c, a);
+  M.hollowFoe = (c, a) => NPC.hollow(c, a);
+  M.zealotAlly = (c, a) => M.zealot(c, a);
+  M.choristerAlly = (c, a) => M.chorister(c, a);
+  O.npc = (c, a, e) => (NPC[e && e.npc] || NPC.prisoner)(c, a, e);
+  const ptCache = {};
+  S.npcPortrait = function (npc) {
+    if (ptCache[npc]) return ptCache[npc];
+    const n = 112, cv = document.createElement('canvas'); cv.width = n; cv.height = n;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(n / 2, n * 0.45, 4, n / 2, n / 2, n * 0.7); g.addColorStop(0, '#2a2030'); g.addColorStop(1, '#0a070c');
+    c.fillStyle = g; c.fillRect(0, 0, n, n);
+    c.translate(n / 2, n * 0.62); c.scale(n * 0.95, n * 0.95);
+    try { (NPC[npc] || NPC.prisoner)(c, { t: 1.3, step: 0, atk: 0 }, { npc }); } catch (err) { /* ignore */ }
+    return (ptCache[npc] = cv.toDataURL());
+  };
   // ================================================================ item & skill icons (data URLs)
   const iconCache = {};
   function mkCanvas(n) { const cv = document.createElement('canvas'); cv.width = n; cv.height = n; return cv; }

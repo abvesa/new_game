@@ -508,6 +508,14 @@
     ctx.scale(ts * 1.08, ts * 1.08);
     try { f(ctx, { t: time + e.id * 0.5, ex: e.x, ey: e.y, step: 0, atk: 0 }, e); } catch (err) { /* ignore */ }
     ctx.restore();
+    if (e.type === 'npc' && G.NPCS[e.npc]) {
+      const N = G.NPCS[e.npc];
+      ctx.font = `bold ${Math.max(10, ts * 0.22)}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      const tw = ctx.measureText(N.name).width, ly = Y - ts * 0.62;
+      ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(X - tw / 2 - 4, ly - ts * 0.26, tw + 8, ts * 0.28);
+      ctx.fillStyle = e.used ? '#8a8090' : N.color; ctx.fillText(N.name, X, ly);
+      if (!e.used) { ctx.fillStyle = `rgba(255,232,160,${0.6 + 0.4 * Math.sin(time * 4)})`; ctx.fillText('…', X + tw / 2 + 8, ly); }
+    }
   }
   function tileRect(x, y, fill, stroke, lw, inset, dash) {
     const ts = R.ts, i = inset || 2;
@@ -945,6 +953,7 @@
         else if (e.type === 'tesla' && !e.cd) lights.push([a.x, a.y, 1.8, 0.7, '#f4e870', 0.15]);
         else if ((e.type === 'fountain' || e.type === 'shrine') && !e.used) lights.push([a.x, a.y, 2, 0.7, e.type === 'fountain' ? '#80c0ff' : '#9ae4ff', 0.15]);
         else if (e.type === 'chest') lights.push([a.x, a.y, 1.3, 0.5, '#e8b850', 0.1]);
+        else if (e.type === 'npc') lights.push([a.x, a.y, 2.2, 0.8, (G.NPCS[e.npc] || {}).color || '#e8d8b0', 0.14]);
         continue;
       }
       const em = EMISSIVE[e.type];

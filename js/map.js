@@ -194,7 +194,7 @@
       const roll = G.rnd(R);
       if (roll < 0.6) G.mkObj(st, 'chest', sx + 1, sy + 1, { bonus: 2 });
       else if (roll < 0.8) G.mkObj(st, 'fountain', sx + 1, sy + 1);
-      else G.mkObj(st, 'shrine', sx + 1, sy + 1, { choices: G.shuffle(R, Object.keys(G.BOONS).filter((b) => st.boons.indexOf(b) < 0)).slice(0, 3) });
+      else G.mkObj(st, 'shrine', sx + 1, sy + 1, { choices: G.shuffle(R, Object.keys(G.BOONS).filter((b) => st.boons.indexOf(b) < 0 && !G.BOONS[b].hidden)).slice(0, 3) });
       if (G.chance(R, 0.5)) G.mkObj(st, 'chest', sx + (G.chance(R, 0.5) ? 0 : 2), sy + (G.chance(R, 0.5) ? 0 : 2), { bonus: 1 });
       return true;
     }
@@ -254,7 +254,8 @@
     if (G.chance(R, 0.25)) specials.push('fountain');
     const roleOf = new Map();
     specials.forEach((s, i) => { if (others[i]) roleOf.set(others[i], s); });
-    const calm = (r) => r === start || roleOf.get(r) === 'merchant' || roleOf.get(r) === 'shrine';
+    if (st.story && st.depth === 6) { const fr = others.find((r) => !roleOf.has(r) && r.w >= 6 && r.h >= 5) || others.find((r) => !roleOf.has(r)); if (fr) roleOf.set(fr, 'camp'); }
+    const calm = (r) => r === start || roleOf.get(r) === 'merchant' || roleOf.get(r) === 'shrine' || roleOf.get(r) === 'camp';
 
     // decorate with biome features
     const fw = Object.assign({}, B.feats);
@@ -347,12 +348,27 @@
       if (!c) continue;
       if (role === 'chest') G.mkObj(st, 'chest', c[0], c[1], { bonus: st.reward === 'treasure' ? 1 : 0 });
       else if (role === 'armory') G.mkObj(st, 'chest', c[0], c[1], { armory: true, bonus: 1 });
-      else if (role === 'shrine') G.mkObj(st, 'shrine', c[0], c[1], { choices: G.shuffle(R, Object.keys(G.BOONS).filter((b) => st.boons.indexOf(b) < 0)).slice(0, 3) });
+      else if (role === 'shrine') G.mkObj(st, 'shrine', c[0], c[1], { choices: G.shuffle(R, Object.keys(G.BOONS).filter((b) => st.boons.indexOf(b) < 0 && !G.BOONS[b].hidden)).slice(0, 3) });
       else if (role === 'merchant') G.mkObj(st, 'merchant', c[0], c[1], { stock: G.genStock(st) });
       else if (role === 'event') G.mkObj(st, 'event', c[0], c[1], { event: G.pick(R, G.EVENT_POOL) });
       else if (role === 'forge') G.mkObj(st, 'event', c[0], c[1], { event: 'forge' });
       else if (role === 'cage') G.mkObj(st, 'cage', c[0], c[1]);
       else if (role === 'fountain') G.mkObj(st, 'fountain', c[0], c[1]);
+    }
+
+    // story: people, pacts and the consequences of what you did
+    if (G.storyPlace && st.story) {
+      const used = new Set(roleOf.keys());
+      const spotFor = (kind) => {
+        if (kind === 'near') { const s = freeTile(st, start, (x, y) => G.cheb(x, y, P.x, P.y) < 2 || G.cheb(x, y, P.x, P.y) > 4); return s.length ? G.pick(R, s) : null; }
+        if (kind === 'camp') { for (const [r, role] of roleOf) if (role === 'camp') return centerFree(st, r); }
+        let cands = rooms.filter((r) => r !== start && r !== stairsRoom && !used.has(r));
+        if (kind === 'far') cands = cands.filter((r) => Math.abs(r.cx - start.cx) + Math.abs(r.cy - start.cy) > 14);
+        if (!cands.length) return null;
+        const r = G.pick(R, cands); used.add(r);
+        return centerFree(st, r);
+      };
+      G.storyPlace(st, R, spotFor);
     }
 
     // secret rooms (after connectivity-sensitive steps)
@@ -427,6 +443,7 @@
     const els = nEl > 0 ? G.rollElites(R, st, type).slice(0, nEl) : [];
     const boss = G.mkEnemy(st, R, type, 16, 8, { pack: 99, hpMul: 1.25 + 0.15 * cycle, bonusDmg: cycle });
     if (els.length) { boss.elite = els; if (els.indexOf('shielded') >= 0) boss.block = 6; }
+    if (G.storyBossSetup) G.storyBossSetup(st, boss);
     if (st.mutators.indexOf('hunt') >= 0) boss.awake = true;
     st.enrageAt = st.turn + 45;
   }
