@@ -108,7 +108,11 @@
   };
   UI.openBell = function (o) {
     const st = UI.st;
-    UI.openModal(`<div class="scene note"><div class="nt-k">古鐘</div><h2>鐘身刻著：「${esc(o.label || '……')}」</h2><div class="sc-text">${paras('這口鐘是一個序列的一部分。敲錯順序，所有的鐘都會走調、重新來過——而且會吵醒黑暗裡的東西。\n\n（敲響時，周圍 4 格的敵人會被震暈一回合，但整個區域的敵人都會醒來。）')}</div><div class="btns"><button data-act="ring" class="primary">敲響</button><button data-act="close">先不要</button></div></div>`, (a) => {
+    if (G.bellEcho(st, o)) { UI.renderSide(); UI.saveRun(); }
+    const zs = G.zs(st);
+    if (zs.bells) { UI.toast('鐘聲已經沉下去了。門是開的。', 'mini'); return; }
+    if (o.used && (zs.seq || []).indexOf(o.tag) >= 0) { UI.toast(`這口鐘已經敲過了（${zs.seq.length}/${st.ents.filter((e) => e.type === 'bell' && e.quest).length}）。去找下一口。`, 'mini', 3000); return; }
+    UI.openModal(`<div class="scene note"><div class="nt-k">古鐘</div><h2>鐘身刻著：「${esc(o.label || '……')}」</h2><div class="sc-text">${paras('這口鐘是一個序列的一部分。其他的鐘在黑暗裡跟著低鳴，你知道它們在哪裡了——打開地圖就看得到。敲錯順序，所有的鐘都會走調、重新來過——而且會吵醒黑暗裡的東西。\n\n（敲響時，周圍 4 格的敵人會被震暈一回合，但整個區域的敵人都會醒來。）')}</div><div class="btns"><button data-act="ring" class="primary">敲響</button><button data-act="close">先不要</button></div></div>`, (a) => {
       if (a !== 'ring') return;
       const msg = G.ringQuestBell(st, o);
       G.A.play('bell');

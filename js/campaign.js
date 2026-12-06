@@ -17,6 +17,8 @@
   ];
   const Z = (id, o) => Object.assign({ id, size: [70, 48], rooms: [16, 20] }, o);
   const zsN = (st, id, k) => (G.zs(st, id)[k] || 0);
+  // how many of this zone's bells you have actually seen (only meaningful while inside it)
+  const bellsSeen = (st, id) => { if (!st.story || st.story.zone !== id || !st.map || !G.bellsFound) return ''; const [k, n] = G.bellsFound(st); return k < n ? `已找到 ${k}/${n} 口；` : ''; };
   G.ZONES = {
     // ---------------------------------------------------------------- act I: the fall
     well: Z('well', { act: 1, depth: 1, biome: 'crypt', name: '墜落之井', size: [56, 40], rooms: [11, 14], dark: 1, oil: 6, toHub: 1, noUp: '你是從上面掉下來的。井壁又濕又滑，沒有路可以爬回去。',
@@ -48,7 +50,7 @@
       ] }),
     bells: Z('bells', { act: 1, depth: 4, biome: 'crypt', name: '沉鐘禮拜堂',
       intro: '三口古鐘懸在黑暗裡。傳說它們依序響起時，王座的門才會打開。',
-      goal: { text: (st) => `按照正確的順序敲響三口古鐘${zsN(st, 'bells', 'bells') ? '✓' : `（${(G.zs(st, 'bells').seq || []).length}/3）`}。鐘銘的順序，也許寫在禮拜堂的某處。`, done: (st) => !!zsN(st, 'bells', 'bells') },
+      goal: { text: (st) => `按照正確的順序敲響三口古鐘${zsN(st, 'bells', 'bells') ? '✓' : `（${bellsSeen(st, 'bells')}已敲 ${(G.zs(st, 'bells').seq || []).length}/3）`}。鐘銘的順序，也許寫在禮拜堂的某處。`, done: (st) => !!zsN(st, 'bells', 'bells') },
       bellWave: ['ghoul', 'ghoul', 'revenant'],
       place: [
         { t: 'bells', labels: ['為生者而鳴', '為死者而鳴', '為不知生死者而鳴'], guard: [['knight', 'ghoul'], ['archer', 'archer'], ['ghoul', 'bloater']] },
@@ -125,7 +127,7 @@
       ] }),
     cathedral: Z('cathedral', { act: 3, depth: 14, biome: 'storm', name: '灰燼大教堂',
       intro: '你聽過這座教堂的鐘聲。在你墜落的那一天，它們為你而響。',
-      goal: { text: (st) => `找到教團的編年史${G.hasF(st, 'ledger') ? '✓' : ''}；按照「墜落之歌」的順序敲響四口鐘${zsN(st, 'cathedral', 'bells') ? '✓' : `（${(G.zs(st, 'cathedral').seq || []).length}/4）`}。`, done: (st) => G.hasF(st, 'ledger') && !!zsN(st, 'cathedral', 'bells') },
+      goal: { text: (st) => `找到教團的編年史${G.hasF(st, 'ledger') ? '✓' : ''}；按照「墜落之歌」的順序敲響四口鐘${zsN(st, 'cathedral', 'bells') ? '✓' : `（${bellsSeen(st, 'cathedral')}已敲 ${(G.zs(st, 'cathedral').seq || []).length}/4）`}。`, done: (st) => G.hasF(st, 'ledger') && !!zsN(st, 'cathedral', 'bells') },
       bellWave: ['zealot', 'zealot', 'knight', 'hound'],
       place: [
         { t: 'bells', labels: ['晨鐘', '昏鐘', '夜鐘', '灰鐘'], guard: [['zealot', 'knight'], ['totem', 'caller'], ['knight', 'knight'], ['zealot', 'hound', 'hound']] },

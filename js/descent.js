@@ -181,6 +181,8 @@
     const P = G.P(st);
     if (P.dead) return;
     const safe = G.inSanctuary(st, P.x, P.y);
+    // ---- bells you have spotted keep the objective honest
+    { const zs = G.zs(st); if (!zs.bells && st.ents.some((e) => e.type === 'bell' && e.quest)) { if (st.ents.some((e) => e.type === 'bell' && !e.quest)) st.ents = st.ents.filter((e) => !(e.type === 'bell' && !e.quest)); const k = G.bellsFound(st)[0]; if (k !== zs.bellSeen) { zs.bellSeen = k; G.campRefreshObjective(st); } } }
     // ---- oil
     const L0 = G.lampR(st);
     if (!safe) {
@@ -612,6 +614,25 @@
     return it.placed || `你把${it.name}放進了${o.label || '嵌槽'}。某處傳來沉重的聲響。`;
   };
   // ordered bells: walk to one, read its inscription, ring it
+  // the first bell you touch makes the others hum: they show up on your map
+  G.bellEcho = function (st, self) {
+    const zs = G.zs(st), m = st.map;
+    if (zs.bellEcho) return 0;
+    zs.bellEcho = 1;
+    let n = 0;
+    for (const b of st.ents) {
+      if (b.type !== 'bell' || !b.quest) continue;
+      if (b !== self && !m.seen[b.y * m.w + b.x]) n++;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = b.x + dx, y = b.y + dy; if (x >= 0 && y >= 0 && x < m.w && y < m.h) m.seen[y * m.w + x] = 1; }
+    }
+    if (n) G.log(st, `遠處有${n === 1 ? '另一口鐘' : `${n} 口鐘`}在黑暗裡低聲回應。（已標在地圖上）`, 'good');
+    return n;
+  };
+  G.bellsFound = function (st) {
+    const m = st.map; let k = 0, n = 0;
+    for (const b of st.ents) if (b.type === 'bell' && b.quest) { n++; if (m.seen[b.y * m.w + b.x]) k++; }
+    return [k, n];
+  };
   G.ringQuestBell = function (st, o) {
     const zs = G.zs(st), z = zoneOf(st);
     zs.seq = zs.seq || [];
@@ -693,6 +714,8 @@
         G.mkObj(st, 'bell', c[0], c[1], { quest: 1, tag: tags[i], label: p.labels[tags[i]], used: !!zs.bells });
         if (p.guard) guard(c, p.guard[i % p.guard.length]);
       }
+      // ordinary biome bells look the same: never let them pose as part of the sequence
+      st.ents = st.ents.filter((e) => !(e.kind === 'obj' && e.type === 'bell' && !e.quest));
       zs.seq = [];
       return;
     }
