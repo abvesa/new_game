@@ -19,7 +19,7 @@
     if (!sc) return;
     UI.stopAuto();
     const chs = G.storyChoices(st, o, id);
-    let h = `<div class="scene">${portrait(sc.npc)}<div class="sc-text">${paras(sc.text(st, o))}</div><div class="choices">`;
+    let h = `<div class="scene">${portrait(o && o.npc && G.NPCS[o.npc] ? o.npc : sc.npc)}<div class="sc-text">${paras(sc.text(st, o))}</div><div class="choices">`;
     chs.forEach((c, i) => { h += `<button class="choice" data-act="sc" data-i="${i}" ${c.ok === false ? 'disabled' : ''}>${esc(c.t)}${c.ok === false && c.why ? `<small>（${esc(c.why)}）</small>` : ''}</button>`; });
     h += '</div><div class="sc-leave dim">（點擊外面可以暫時離開）</div></div>';
     UI.openModal(h, (act, el) => {

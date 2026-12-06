@@ -1153,6 +1153,16 @@
     glow(c, 0.16, -0.23, 0.32 * fl, '#ffc060', 0.75); circ(c, 0.16, -0.23, 0.025, '#fff0c0', 0);
     ln(c, -0.2, 0.36, -0.12, -0.1, '#6a5040', 0.025); poly(c, [-0.25, 0.3, -0.15, 0.3, -0.16, 0.4, -0.24, 0.4], '#8a8a90', 0.012);
   };
+  // the exiles' fire, with a wooden sword stuck in the ground beside it (where kaen should have been)
+  NPC.campfire = (c, a) => {
+    ell(c, 0, 0.36, 0.3, 0.07, 'rgba(0,0,0,0.4)', 0);
+    for (let i = 0; i < 5; i++) { const ang = i * 1.25; ell(c, Math.cos(ang) * 0.2, 0.32 + Math.sin(ang) * 0.04, 0.07, 0.04, '#4a4450', 0.015); }
+    limb(c, -0.16, 0.32, 0.14, 0.22, '#5a3a20', 0.045); limb(c, 0.16, 0.32, -0.12, 0.22, '#4a3018', 0.045);
+    const fl = 0.85 + 0.15 * Math.sin(a.t * 7);
+    glow(c, 0, 0.08, 0.42 * fl, '#ff9040', 0.55);
+    for (let i = 0; i < 3; i++) { const fh = (0.24 + Math.sin(a.t * 9 + i * 2.1) * 0.05) * fl, fx = -0.08 + i * 0.08; c.beginPath(); c.moveTo(fx - 0.06, 0.26); c.quadraticCurveTo(fx, 0.26 - fh * 1.6, fx + 0.06, 0.26); fs(c, i === 1 ? '#ffd060' : '#ff7a2a', 0); }
+    ln(c, 0.3, 0.36, 0.3, -0.2, '#8a6a48', 0.035); ln(c, 0.24, -0.06, 0.36, -0.06, '#8a6a48', 0.03);
+  };
   O.lever = (c, a) => {
     ell(c, 0, 0.34, 0.2, 0.05, 'rgba(0,0,0,0.4)', 0);
     poly(c, [-0.16, 0.34, 0.16, 0.34, 0.12, 0.18, -0.12, 0.18], '#4a4450', 0.025);

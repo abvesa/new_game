@@ -319,7 +319,7 @@
         return [
           { t: '灰色之門——完成封印（教團）', ok: r.order >= 2 && !G.hasF(st, 'attackedSeran'), why: '教團不信任你', run: pick('seal', '封印：擊敗深淵的守門者，把自己鎖進門裡。', '灰燼在你腳下鋪成一條路。你聽見遠方大教堂的鐘聲——為你而響。') },
           { t: '紫色之門——成為容器（聖歌團）', ok: r.choir >= 3 || st.boons.indexOf('pact_choir') >= 0, why: '低語還沒有接納你', run: pick('awaken', '甦醒：擊敗守門者，讓沉睡者進入你的身體。', '門後沒有地板。你往下墜，墜進一片溫暖的合唱裡。') },
-          { t: '燒焦的門——打開上行之門（流亡者）', ok: r.fallen >= 3 && (G.alive(st, 'kaen') || G.hasF(st, 'exilesFled') || G.hasF(st, 'exilesBelow')), why: r.fallen >= 3 ? '已經沒有人在等你帶他們回家了' : '流亡者不信任你', run: pick('exodus', '歸途：擊敗守門者，打開上行之門。', G.alive(st, 'kaen') ? '你推開門的時候，背後傳來腳步聲——卡恩帶著所有還拿得動武器的人，跟了上來。' : '你推開門的時候，背後傳來腳步聲。卡恩不在了，但他的人還在——他們拿著木刀，跟了上來。') },
+          { t: '燒焦的門——打開上行之門（流亡者）', ok: r.fallen >= 3 && (G.alive(st, 'kaen') || G.hasF(st, 'exilesFled') || G.hasF(st, 'exilesBelow')), why: r.fallen >= 3 ? '已經沒有人在等你帶他們回家了' : '流亡者不信任你', run: pick('exodus', '歸途：擊敗守門者，打開上行之門。', G.alive(st, 'kaen') && S(st).fates.kaen !== 'hostile' && S(st).fates.kaen !== 'gone' ? '你推開門的時候，背後傳來腳步聲——卡恩帶著所有還拿得動武器的人，跟了上來。' : '你推開門的時候，背後傳來腳步聲。卡恩不在了，但他的人還在——他們拿著木刀，跟了上來。') },
           { t: '空白之門——刻上你的名字', ok: s.mem >= 4, why: '你還想不起自己的名字', run: pick('unbound', '我名：擊敗守門者，打碎刻印。', `你把手按在凹槽上，輕聲說出「${s.tname}」。\n\n門開了。門後什麼都沒有——沒有教團，沒有低語，沒有營火。只有你自己。`) },
           { t: '劈開所有的門——我才是深淵的主人', ok: killed >= 2 || G.hasF(st, 'crown2') || G.hasF(st, 'crown') && (G.hasF(st, 'massacre') || G.hasF(st, 'betrayCamp') || G.hasF(st, 'exilesTaken')), why: '你還不夠……殘忍', run: pick('usurper', '篡位：擊敗守門者，奪走王座。', '四扇門同時碎裂。整個深淵安靜了一瞬——然後所有的黑暗都轉過頭來，看著你。\n\n像是在看一個新的國王。') },
           { t: '不選擇——沉默地往下走', run: pick('nameless', '擊敗守門者。', '你沒有碰任何一扇門。你從崖邊跳了下去。') },
@@ -433,11 +433,12 @@
     if (s.zone !== 'eye') return;
     const P = G.P(st), path = s.path || 'nameless';
     const allies = [], foes = [];
+    const kaenHere = G.alive(st, 'kaen') && s.fates.kaen !== 'hostile' && s.fates.kaen !== 'gone';
     if (path === 'seal') { if (G.alive(st, 'seran')) allies.push('seranAlly'); allies.push('zealotAlly'); foes.push('chorister', 'chorister'); }
-    if (path === 'exodus') { allies.push('kaenAlly', 'exile'); if (G.alive(st, 'lis') && s.fates.lis === 'ally') allies.push('lis'); foes.push('zealot', 'hound'); }
+    if (path === 'exodus') { if (kaenHere) allies.push('kaenAlly'); allies.push('exile', 'exile'); if (G.alive(st, 'lis') && s.fates.lis === 'ally') allies.push('lis'); foes.push('zealot', 'hound'); }
     if (path === 'awaken') { if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) foes.push('seranFoe'); foes.push('zealot', 'zealot'); allies.push('choristerAlly'); }
-    if (path === 'unbound') { if (G.hasF(st, 'seranTurned')) allies.push('seranAlly'); if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) foes.push('seranFoe'); foes.push('chorister'); }
-    if (path === 'usurper') { if (G.alive(st, 'seran')) foes.push('seranFoe'); if (G.alive(st, 'kaen')) foes.push('kaenFoe'); foes.push('chorister', 'zealot'); }
+    if (path === 'unbound') { if (G.hasF(st, 'seranTurned') && G.alive(st, 'seran')) allies.push('seranAlly'); if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) foes.push('seranFoe'); foes.push('chorister'); }
+    if (path === 'usurper') { if (G.alive(st, 'seran')) foes.push('seranFoe'); if (G.alive(st, 'kaen') && s.fates.kaen !== 'gone') foes.push('kaenFoe'); foes.push('chorister', 'zealot'); }
     const asp = near(st, P.x, P.y - 2, allies.length, 1);
     allies.forEach((k, i) => { if (asp[i]) G.spawnAlly(st, k, asp[i][0], asp[i][1], { sid: k.replace('Ally', '') }); });
     const fsp = near(st, boss.x, boss.y, foes.length, 2);
@@ -528,7 +529,7 @@
       lines.push(named ? `但在神的身體深處，還有一個小小的聲音記得自己叫${s.tname}。神做的每一件事，都有一點點猶豫。` : '你的名字是第一個被吃掉的。之後，就再也沒有人記得你是誰——包括你自己。');
     } else if (path === 'exodus') {
       lines.push('上行之門在刻印的光裡打開。流亡者們一個接一個走進光裡，很多人在看見天空的瞬間跪下來哭了。');
-      lines.push(fate('kaen') === 'dead' ? '卡恩沒能看見這一天。他們把他的木刀插在門口。' : '卡恩是最後一個走出來的。他回頭看了深淵一眼，什麼都沒說。');
+      lines.push(fate('kaen') === 'dead' ? '卡恩沒能看見這一天。他們把他的木刀插在門口。' : fate('kaen') === 'gone' ? '卡恩沒有走出來。有人說在黑暗的街道上看見過他的背影——他們在門口給他留了一盞燈。' : fate('kaen') === 'hostile' ? '卡恩沒有來。他還活著，在某個地方，恨著你。流亡者們沒有提起他的名字。' : '卡恩是最後一個走出來的。他回頭看了深淵一眼，什麼都沒說。');
       if (fate('lis') === 'ally') lines.push('莉絲把一枚新的木牌塞進你手裡。上面刻著你的名字。');
       lines.push(G.hasF(st, 'aslanDead') ? '地面上已經沒有宗主了。灰燼之城的人點亮了所有的燈，迎接從井裡走出來的人。' : '教團的軍隊在地面上等著你們。戰爭開始了——但這一次，是站著的戰爭。');
     } else if (path === 'unbound') {

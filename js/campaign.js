@@ -102,7 +102,7 @@
       goal: { text: '要塞隊長哈洛受聖灰香爐庇護。打碎香爐（錨石），擊敗他，衝出要塞。', done: (st) => G.hasF(st, 'captainDown') },
       place: [
         { t: 'npc', npc: 'kaen', scene: 'liftTop', at: 'near', when: (st) => G.hasF(st, 'liftAll') },
-        { t: 'npc', npc: 'seran', scene: 'liftSignal', at: 'near', when: (st) => G.hasF(st, 'liftSignal') },
+        { t: 'npc', npc: (st) => (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned') ? 'seran' : 'guard'), scene: 'liftSignal', at: 'near', when: (st) => G.hasF(st, 'liftSignal') },
         { t: 'npc', npc: 'guard', scene: 'liftAlone', at: 'near', when: (st) => !G.hasF(st, 'liftAll') && !G.hasF(st, 'liftSignal') },
         { t: 'warden', type: 'knight', name: '要塞隊長・哈洛', elites: ['shielded', 'commander'], flag: 'captainDown', at: 'landmark', guard: ['zealot', 'hound', 'hound'], anchors: 3, anchorGuard: ['zealot', 'zealot'], hpMul: 2.4 },
         { t: 'note', id: 'n_ash1', at: 'any' }, { t: 'note', id: 'n_ash2', at: 'far' },
@@ -196,7 +196,7 @@
       intro: '所有活下來的人都下來了。每個人都在等你。',
       goal: { text: '在最後的營火前，面對你一路上做過的選擇。', done: (st) => G.hasF(st, 'reckoning') },
       place: [
-        { t: 'npc', npc: 'kaen', scene: 'reckoning', at: 'landmark', flagOnDone: 'reckoning' },
+        { t: 'npc', npc: (st) => (G.alive(st, 'kaen') && st.story.fates.kaen !== 'hostile' && st.story.fates.kaen !== 'gone' ? 'kaen' : 'campfire'), scene: 'reckoning', at: 'landmark', flagOnDone: 'reckoning' },
         { t: 'note', id: 'n_stand1', at: 'any' },
       ] }),
     gate: Z('gate', { act: 5, depth: 24, biome: 'void', name: '誓約之門',
@@ -503,7 +503,7 @@
       else if (/[1-9]/.test(ch)) {
         const who = H.npcs[ch];
         const sc = G.hubScene(st, who);
-        if (sc) G.mkObj(st, 'npc', x, y, { npc: G.HUB_NPC_LOOK[who] || who, scene: sc, persist: 1 });
+        if (sc) { const once = !!G.HUB_ONCE[sc]; G.mkObj(st, 'npc', x, y, { npc: G.HUB_NPC_LOOK[who] || who, scene: sc, persist: once ? 0 : 1, used: once && !!s.done[sc] }); }
       }
     }
     // ruins: smoke and ash
@@ -524,7 +524,7 @@
         if (s.done[p.scene] && !p.repeat) continue;
         const c = spotFor(p.at || 'any');
         if (!c) continue;
-        G.mkObj(st, 'npc', c[0], c[1], { npc: p.npc, scene: p.scene, qmark: 1, flagOnDone: p.flagOnDone });
+        G.mkObj(st, 'npc', c[0], c[1], { npc: typeof p.npc === 'function' ? p.npc(st) : p.npc, scene: p.scene, qmark: 1, flagOnDone: p.flagOnDone });
         if (p.guard) G.storySquad(st, c[0], c[1], p.guard, { minD: 2 }).forEach((e) => { e.awake = false; });
       } else if (p.t === 'note') {
         const c = spotFor(p.at || 'any');
@@ -579,17 +579,20 @@
   G.campOnBell = function () { /* ordered bells are handled by G.ringQuestBell */ };
 
   // ================================================================ hub conversations (persistent people)
+  // hub scenes that happen once: afterwards the person is still there, but has nothing more to say
+  G.HUB_ONCE = { kaen: 1, burnedCamp: 1, sproutSky: 1, lisSurface: 1, kaenSurface: 1 };
   G.HUB_NPC_LOOK = { edwin: 'edwin', prisoner2: 'prisoner', kaen: 'kaen', lis: 'lis', vorg: 'vorg', sprout: 'sprout', ashes: 'kaen' };
   G.hubScene = function (st, who) {
     const s = st.story;
     switch (who) {
       case 'edwin': return 'edwin';
       case 'prisoner2': return G.hasF(st, 'prisonerSaved') ? 'prisoner2' : null;
-      case 'vorg': return G.hasF(st, 'vorgSaved') ? 'vorgHub' : null;
+      case 'vorg': return G.hasF(st, 'vorgSaved') && G.alive(st, 'vorg') ? 'vorgHub' : null;
       case 'kaen': return G.alive(st, 'kaen') && s.fates.kaen !== 'hostile' ? (s.done.kaen ? 'kaenHub' : 'kaen') : null;
       case 'lis': return s.fates.lis === 'ally' ? 'lisHub' : null;
       case 'sprout': return 'sprout';
-      case 'ashes': return s.done.burnedCamp ? null : 'burnedCamp';
+      // only the betrayal leaves him dying in the ashes; after a massacre, or once he is dead, there is no one here
+      case 'ashes': return G.hasF(st, 'betrayCamp') && !G.hasF(st, 'massacre') && G.alive(st, 'kaen') && !s.done.burnedCamp ? 'burnedCamp' : null;
       default: return null;
     }
   };
@@ -697,17 +700,17 @@
     reckoning: { npc: 'kaen',
       text: (st) => {
         const s = S(st), lines = ['營火燒在深淵的邊緣。所有人都在這裡：'];
-        if (G.alive(st, 'kaen') && s.fates.kaen !== 'hostile') lines.push('卡恩拄著刀，站在流亡者的最前面。'); else lines.push('營火旁沒有卡恩。只有一把插在地上的木刀。');
-        if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) lines.push('瑟蘭的白燈在對面亮著，身後是整支灰燼聖騎團。'); else if (G.hasF(st, 'seranTurned')) lines.push('瑟蘭獨自站在陰影裡。她沒有帶燈。');
+        if (G.alive(st, 'kaen') && s.fates.kaen !== 'hostile' && s.fates.kaen !== 'gone') lines.push('卡恩拄著刀，站在流亡者的最前面。'); else lines.push('營火旁沒有卡恩。只有一把插在地上的木刀。');
+        if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) lines.push('瑟蘭的白燈在對面亮著，身後是整支灰燼聖騎團。'); else if (G.hasF(st, 'seranTurned') && G.alive(st, 'seran')) lines.push('瑟蘭獨自站在陰影裡。她沒有帶燈。');
         if (s.rep.choir >= 3) lines.push('你的影子裡，傳來低低的合唱。');
         if (s.broken) lines.push(`有些人看你的眼神，像在看一個騙子。你違背過 ${s.broken} 個誓言。`);
-        lines.push('「明天，你就要走過誓約之門了。」卡恩——或者說，營火——說，「在那之前，你想對誰說些什麼？」');
+        lines.push(G.alive(st, 'kaen') && s.fates.kaen !== 'hostile' && s.fates.kaen !== 'gone' ? '「明天，你就要走過誓約之門了。」卡恩說，「在那之前，你想對誰說些什麼？」' : '營火劈啪作響。明天，你就要走過誓約之門了。在那之前，你想對誰說些什麼？');
         return lines.join('\n\n');
       },
       choices: (st) => {
         const s = S(st), out = [];
-        if (G.alive(st, 'kaen') && s.fates.kaen !== 'hostile') out.push({ t: '對卡恩說：「不管我選哪扇門，我都會讓你們回家。」', run: (st) => { G.rep(st, 'fallen', 2); G.oath(st, 'home', '讓流亡者回家'); return END('卡恩看著你，很久。「我老了，聽過太多承諾。」他說，「但我選擇相信這一個。」'); } });
-        if (G.hasF(st, 'seranTurned')) out.push({ t: '對瑟蘭說：「跟我走。我們去找你姊姊的名字。」', run: (st) => { G.sflag(st, 'seranJoins'); return END('她沒有回答。但第二天早上，她站在了你的隊伍裡。'); } });
+        if (G.alive(st, 'kaen') && s.fates.kaen !== 'hostile' && s.fates.kaen !== 'gone') out.push({ t: '對卡恩說：「不管我選哪扇門，我都會讓你們回家。」', run: (st) => { G.rep(st, 'fallen', 2); G.oath(st, 'home', '讓流亡者回家'); return END('卡恩看著你，很久。「我老了，聽過太多承諾。」他說，「但我選擇相信這一個。」'); } });
+        if (G.hasF(st, 'seranTurned') && G.alive(st, 'seran')) out.push({ t: '對瑟蘭說：「跟我走。我們去找你姊姊的名字。」', run: (st) => { G.sflag(st, 'seranJoins'); return END('她沒有回答。但第二天早上，她站在了你的隊伍裡。'); } });
         if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned') && s.rep.order >= 2) out.push({ t: '走向白燈：「我會完成封印。」', run: (st) => { G.rep(st, 'order', 2); return END('瑟蘭點點頭。灰燼聖騎團舉起了劍，向你致敬。\n\n流亡者那邊，有人別過了頭。'); } });
         if (s.rep.choir >= 3) out.push({ t: '對著自己的影子說：「快了。」', run: (st) => { G.rep(st, 'choir', 2); return END('影子笑了。整個營火的火焰，同時變成了紫色。'); } });
         out.push({ t: '「我不需要對任何人說什麼。」', run: () => END('你一個人坐到天亮。營火燒完的時候，你站起來，往門的方向走去。') });
@@ -758,6 +761,7 @@
     aslan: { name: '阿斯蘭', title: '初代宗主——第零號', color: '#f0d890', fac: 'order' },
     lift: { name: '鍛造者之梯', title: '載重一百人・目的地：家', color: '#ffb070', fac: null, object: true },
     edwinLast: { name: '守夜人的提燈', title: '掛在傷口邊緣', color: '#ffd890', fac: null, object: true },
+    campfire: { name: '流亡者的營火', title: '旁邊插著一把木刀', color: '#ffb070', fac: null, object: true },
   });
   Object.assign(G.HUB_NPC_LOOK, { bellmaker: 'bellmaker', lisUp: 'lis', sproutUp: 'sprout', kaenUp: 'kaen', edwinLast: 'edwinLast' });
   const hs0 = G.hubScene;
@@ -817,10 +821,10 @@
         return out;
       } },
     liftSignal: { npc: 'seran',
-      text: (st) => `升降機停下來的時候，井口已經被火把照得像白天一樣。\n\n${G.alive(st, 'seran') ? '審判官瑟蘭站在最前面。她看著你，又看著你身後的流亡者。' : '一名灰燼主教站在最前面，對你行了一個禮。'}\n\n「辛苦了，聖徒。」\n\n卡恩轉過頭來看著你。他什麼都明白了。`,
+      text: (st) => `升降機停下來的時候，井口已經被火把照得像白天一樣。\n\n${G.alive(st, 'seran') && !G.hasF(st, 'seranTurned') ? '審判官瑟蘭站在最前面。她看著你，又看著你身後的流亡者。' : '一名灰燼主教站在最前面，對你行了一個禮。'}\n\n「辛苦了，聖徒。」\n\n卡恩轉過頭來看著你。他什麼都明白了。`,
       choices: (st) => [
         { t: '別開視線', run: (st, o) => { G.sflag(st, 'exilesTaken'); G.fate(st, 'kaen', 'dead'); G.rep(st, 'order', 2); G.rep(st, 'fallen', -4); if (G.hasOath(st, 'surface')) G.breakOath(st, 'surface'); const x = o.x, y = o.y; o.dead = true; G.cleanup(st); st.gold += 150; G.addDread(st, 20); G.dropItem(st, x, y, G.genItem(st, { rarity: 3 })); return END3('你聽見了所有的聲音。你只是沒有看。\n\n有人把一袋金幣塞進你手裡，又在你的額頭上抹了一撮灰燼。\n\n「宗主會親自接見你。」他們說，「你是我們的英雄。」\n\n可是要塞的隊長看著你的眼神，和看流亡者的一模一樣。'); } },
-        { t: '「我反悔了。」（拔劍）', run: (st, o) => { G.sflag(st, 'exilesFled'); G.sflag(st, 'gateHeld'); G.rep(st, 'order', -5); G.rep(st, 'fallen', 1); G.unpact(st, 'pact_order'); if (G.hasOath(st, 'order')) G.breakOath(st, 'order'); const x = o.x, y = o.y; o.dead = true; G.cleanup(st); if (G.alive(st, 'seran')) G.spawnFoe(st, 'seranFoe', x, y, { name: '審判官瑟蘭', sid: 'seran', elite: ['shielded'] }); G.storySquad(st, x, y, ['zealot', 'zealot', 'hound'], { minD: 2 }); { const sp = G.storyNear(st, G.P(st).x, G.P(st).y, 1, 1)[0]; if (sp && G.alive(st, 'kaen')) G.spawnAlly(st, 'kaenAlly', sp[0], sp[1], { sid: 'kaen' }); } return END3('你把信號火丟在地上，用腳踩熄。\n\n「跑！」\n\n卡恩看了你一眼——那一眼裡有很多東西，但沒有原諒。然後他轉身，帶著所有人衝進了黑暗的街道。'); } },
+        { t: '「我反悔了。」（拔劍）', run: (st, o) => { G.sflag(st, 'exilesFled'); G.sflag(st, 'gateHeld'); G.rep(st, 'order', -5); G.rep(st, 'fallen', 1); G.unpact(st, 'pact_order'); if (G.hasOath(st, 'order')) G.breakOath(st, 'order'); const x = o.x, y = o.y; o.dead = true; G.cleanup(st); if (G.alive(st, 'seran') && !G.hasF(st, 'seranTurned')) G.spawnFoe(st, 'seranFoe', x, y, { name: '審判官瑟蘭', sid: 'seran', elite: ['shielded'] }); G.storySquad(st, x, y, ['zealot', 'zealot', 'hound'], { minD: 2 }); { const sp = G.storyNear(st, G.P(st).x, G.P(st).y, 1, 1)[0]; if (sp && G.alive(st, 'kaen')) G.spawnAlly(st, 'kaenAlly', sp[0], sp[1], { sid: 'kaen' }); } return END3('你把信號火丟在地上，用腳踩熄。\n\n「跑！」\n\n卡恩看了你一眼——那一眼裡有很多東西，但沒有原諒。然後他轉身，帶著所有人衝進了黑暗的街道。'); } },
       ] },
     liftAlone: { npc: 'guard',
       text: () => '升降機停下來的時候，一個年輕的守衛正在打瞌睡。他看見你，手裡的長矛掉在了地上。\n\n「有、有人上來了！」他對著要塞大喊，「從井裡！」\n\n警鐘開始響。你是三百年來，第一個從井裡爬上來的人。',
