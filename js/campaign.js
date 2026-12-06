@@ -514,7 +514,7 @@
     if (!z || !z.place) return;
     // every zone: an anchor fire (lets you come back from camp) and a little lamp oil
     G.sealPlace(st, R, spotFor, { t: 'anchor', at: 'mid' }, ctx);
-    G.sealPlace(st, R, spotFor, { t: 'oil', n: z.oil || 5, amt: 50 }, ctx);
+    G.sealPlace(st, R, spotFor, { t: 'oil', n: z.dark ? G.OIL.darkPickups : G.OIL.pickups }, ctx);
     if (z.act >= 2 && !G.zs(st).sup_candle && G.chance(R, 0.45)) G.sealPlace(st, R, spotFor, { t: 'sup', sup: 'candle', at: 'far', guard: null }, ctx);
     for (const p of z.place) {
       if (p.when && !p.when(st)) continue;

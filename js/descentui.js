@@ -21,7 +21,7 @@
     const L = st.lamp, f = Math.max(0, Math.min(1, L.oil / L.max)), lv = G.dreadLv(st), d = Math.round(st.dread || 0);
     const hub = st.story.inHub;
     const oilCol = L.oil <= 0 ? '#ff5050' : L.oil < 40 ? '#ff9a40' : '#ffc860';
-    const oilTip = encodeURIComponent(`燈油 ${L.oil}/${L.max}${L.res ? `（備用油壺 ${L.res}，燈快熄時自動倒入）` : ''}\n每回合消耗 1（黑暗區域 1.5、搬運時 +1）。燈越暗視野越小；燈熄了黑暗會咬人。\n補充：擊殺敵人會洩出殘火、打碎火盆與油桶、地上的燈油、待在點燃的歸火台旁（補到 60%）；燈熄時刻印會燒掉你的理智換一小團火。\n點擊看完整說明。`);
+    const oilTip = encodeURIComponent(`燈油 ${L.oil}/${L.max}${L.res ? `（備用油壺 ${L.res}，燈快熄時自動倒入）` : ''}\n每回合消耗 1（黑暗區域 1.5、搬運時 +1，越深越快）。燈越暗視野越小；燈熄了黑暗會咬人。\n補充：擊殺敵人會洩出殘火、打碎火盆與油桶、地上的燈油、待在點燃的歸火台旁（慢慢補到 35%，每座火台能分出的燈油有限）；燈熄時刻印會燒掉你的理智換一小團火。\n點擊看完整說明。`);
     const drTip = encodeURIComponent(`恐懼 ${d}（${G.DREAD_NAMES[lv]}）\n25 起看見幻影；50 起傷害 +1；75 起傷害 +2，凝視者會來找你；100 崩潰並留下傷痕。\n恐懼快崩潰時會自動點燃鎮魂香（剩 ${st.sup.incense || 0}）。`);
     let h = `<div class="vitals ${compact ? 'cmp' : ''} ${lv >= 3 ? 'mad' : ''}">`;
     h += `<div class="vt" data-lw="info" data-tip="txt:${oilTip}"><span class="vk" style="color:${oilCol}">燈</span><span class="vbar"><i style="width:${f * 100}%;background:${oilCol}"></i>${L.res ? `<em style="width:${Math.min(100, L.res / L.max * 100)}%"></em>` : ''}</span><b style="color:${oilCol}">${L.oil}</b></div>`;
@@ -72,7 +72,7 @@
     const st = UI.st; if (!st || !st.lamp) return;
     const sc = (st.scars || []).map((k) => `<div><b class="bad">${esc(G.SCARS[k].name)}</b>　${esc(G.SCARS[k].desc)}</div>`).join('') || '<div class="dim">沒有。</div>';
     UI.openModal(`<h2>燈與恐懼</h2><div class="lampinfo">
-      <p><b class="gold">燈油 ${st.lamp.oil} / ${st.lamp.max}</b>${st.lamp.res ? `（備用油壺 ${st.lamp.res}）` : ''}　每回合消耗 1（黑暗區域 1.5、搬運時 +1）。燈油 &lt; 100 視野 6、&lt; 40 視野 4、用完只剩 2，而且黑暗每 3 回合咬你一口。</p><p><b class="gold">補充燈油</b>（全部自動）：擊殺敵人會洩出殘火（精英、稀有怪更多）；打碎火盆與油桶；撿起地上的燈油（燈滿時裝進備用油壺，燈快熄時自動倒入）；待在點燃的歸火台旁會慢慢回到 60%；燈熄的瞬間，刻印會燒掉你的一點理智換來一小團火（恐懼 +15）。回到營地會補滿。</p>
+      <p><b class="gold">燈油 ${st.lamp.oil} / ${st.lamp.max}</b>${st.lamp.res ? `（備用油壺 ${st.lamp.res}）` : ''}　每回合消耗 1（黑暗區域 1.5、搬運時 +1）。燈油 &lt; 100 視野 6、&lt; 40 視野 4、用完只剩 2，而且黑暗每 3 回合咬你一口。</p><p><b class="gold">補充燈油</b>（全部自動）：擊殺敵人會洩出一點殘火（精英、稀有怪更多；循著燈光來的追獵者身上沒有火）；打碎火盆與油桶；撿起地上的燈油（燈滿時裝進備用油壺，燈快熄時自動倒入）；待在點燃的歸火台旁會慢慢回到 35%（每座火台能分出的燈油有限）；燈熄的瞬間，刻印會燒掉你的一點理智換來一小團火（恐懼 +15，不能連續使用）。越深的地方，燈油燒得越快。回到營地會補滿。</p>
       <p><b style="color:${G.DREAD_COL[G.dreadLv(st)]}">恐懼 ${Math.round(st.dread || 0)}（${G.DREAD_NAMES[G.dreadLv(st)]}）</b>　越恐懼，你的攻擊越狂亂（恐懼 50 起傷害 +1、75 起 +2），但你會開始看見<b>幻影</b>——它們看起來和真的一模一樣，一碰就散。瘋狂時，<b>凝視者</b>會從黑暗裡來找你：它只在你看不見它的時候移動。恐懼滿 100 會崩潰，留下永久的傷痕。</p>
       <p><b class="gold">歸火台</b>　花 25 燈油點燃：周圍 3 格是庇護所（不耗燈油、恐懼下降、幻影與凝視者無法進入）。每個區域都有一座標著繩索的歸火台——點燃它之後，你就能從營地直接下到這個區域。</p>
       <p><b class="gold">往上</b>　沒有傳送石。往上只能走「來時的路」回到上一個區域（怪物會回來），或燒掉一根稀有的<b>歸途燭</b>。</p>

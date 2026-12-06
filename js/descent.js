@@ -58,7 +58,19 @@
   G.inSanctuary = (st, x, y) => st.ents.some((o) => o.type === 'beacon' && o.lit && !o.dead && G.cheb(o.x, o.y, x, y) <= 3);
   G.wardActive = (st) => st.ents.some((o) => o.type === 'wardstone' && !o.dead);
   G.hubKnown = (st, act) => !!(S(st).hubKnown && S(st).hubKnown[act]);
-  G.RESERVE_MAX = 150;
+  // every number of the oil economy lives here (tuned with tools/oil simulations)
+  G.OIL = {
+    drain: 1, darkDrain: 1.5, carryDrain: 1,          // per turn
+    actDrain: [1, 1, 1, 1.1, 1.25, 1.3],                // the deeper, the hungrier the dark
+    emberBase: 1, emberTier3: 1, emberElite: 2, emberRare: 4, emberHunter: 0,   // oil leaked by kills
+    brazier: 12, barrel: 4,                            // breaking things that burn
+    pickup: 50, pickups: 5, darkPickups: 7,            // flasks lying around a zone
+    chestChance: 0.35, chestOil: 40,
+    sanctRate: 0.5, sanctCap: 0.35, beaconFuel: 60,    // resting at a lit beacon: slow, capped, and each fire runs out
+    reserveMax: 150,
+    burnOil: 30, burnDread: 15, burnCd: 25, burnMaxDread: 85,   // the sigil burns your mind for a flame
+  };
+  Object.defineProperty(G, 'RESERVE_MAX', { get: () => G.OIL.reserveMax });
   // oil beyond what the lamp holds goes into a spare flask, poured in automatically when the flame runs low
   G.addOil = function (st, n) {
     if (!st.lamp) return 0;
@@ -71,11 +83,10 @@
   // the dead leak a little of the fire they stole: every kill feeds the lamp
   G.emberOf = function (st, e) {
     if (e.phantom || e.type === 'watcher') return 0;
-    const d = G.edef(e);
-    if (d.boss) return 0;
-    let n = 2 + (d.tier || 1) + (e.elite && e.elite.length ? 4 : 0) + (e.rare ? 8 : 0) + (e.hunter ? 2 : 0);
-    if (d.small) n = 1;
-    return n;
+    const d = G.edef(e), O = G.OIL;
+    if (d.boss || d.small) return 0;
+    if (e.hunter && !e.rare && !(e.elite && e.elite.length)) return O.emberHunter;
+    return O.emberBase + ((d.tier || 1) >= 3 ? O.emberTier3 : 0) + (e.elite && e.elite.length ? O.emberElite : 0) + (e.rare ? O.emberRare : 0);
   };
 
   // vision follows the lamp
@@ -173,24 +184,32 @@
     // ---- oil
     const L0 = G.lampR(st);
     if (!safe) {
-      let d = (z.dark ? 1.5 : 1) + (st.carry ? 1 : 0) + (G.hasScar(st, 'numb') ? 0.1 : 0);
+      let d = (z.dark ? G.OIL.darkDrain : G.OIL.drain) * (G.OIL.actDrain[z.act] || 1) + (st.carry ? G.OIL.carryDrain : 0) + (G.hasScar(st, 'numb') ? 0.1 : 0);
       st.lamp.acc = (st.lamp.acc || 0) + d;
       const w = Math.floor(st.lamp.acc);
       st.lamp.acc -= w;
       const before = st.lamp.oil;
       st.lamp.oil = Math.max(0, st.lamp.oil - w);
-      if (before > 0 && st.lamp.oil <= 0 && !(st.lamp.res > 0) && !((st.dread || 0) < 85 && st.turn >= (st.burnT || 0))) { G.log(st, '燈熄了。黑暗像水一樣湧上來。', 'bad'); G.emit('lampout', {}); }
+      if (before > 0 && st.lamp.oil <= 0 && !(st.lamp.res > 0) && !((st.dread || 0) < G.OIL.burnMaxDread && st.turn >= (st.burnT || 0))) { G.log(st, '燈熄了。黑暗像水一樣湧上來。', 'bad'); G.emit('lampout', {}); }
       else if (before >= 40 && st.lamp.oil < 40) G.log(st, '燈油快見底了。火光縮成了一小圈。', 'warn');
     }
     const Lm = st.lamp;
-    if (safe && Lm.oil < Lm.max * 0.6) Lm.oil = Math.min(Math.ceil(Lm.max * 0.6), Lm.oil + 2);
+    if (safe && Lm.oil < Lm.max * G.OIL.sanctCap) {
+      const b = st.ents.find((o) => o.type === 'beacon' && o.lit && !o.dead && G.cheb(o.x, o.y, P.x, P.y) <= 3 && (o.fuel == null || o.fuel > 0));
+      if (b) {
+        if (b.fuel == null) b.fuel = G.OIL.beaconFuel;
+        st.lamp.sacc = (st.lamp.sacc || 0) + G.OIL.sanctRate;
+        const n = Math.min(Math.floor(st.lamp.sacc), b.fuel, Math.ceil(Lm.max * G.OIL.sanctCap) - Lm.oil);
+        if (n > 0) { st.lamp.sacc -= n; b.fuel -= n; Lm.oil += n; if (b.fuel <= 0) G.log(st, '歸火台的火小了下去。它還能庇護你，但已經分不出燈油了。', 'event'); }
+      }
+    }
     if (Lm.oil < 40 && Lm.res > 0) { const n = Math.min(Lm.res, Lm.max - Lm.oil); Lm.res -= n; Lm.oil += n; G.log(st, `你把備用油壺倒進燈裡（+${n}）。`, 'event'); }
-    if (Lm.oil <= 0 && (st.dread || 0) < 85 && st.turn >= (st.burnT || 0)) {
-      st.burnT = st.turn + 25;
-      Lm.oil = 30;
+    if (Lm.oil <= 0 && (st.dread || 0) < G.OIL.burnMaxDread && st.turn >= (st.burnT || 0)) {
+      st.burnT = st.turn + G.OIL.burnCd;
+      Lm.oil = G.OIL.burnOil;
       G.log(st, '燈熄滅的瞬間，你手背上的刻印燒了起來——它燒掉了一點你的理智，換來一小團火。（燈油 +30，恐懼 +15）', 'omen');
       G.emit('text', { x: P.x, y: P.y, t: '刻印燃燒', c: '#ff9060' });
-      G.addDread(st, 15);
+      G.addDread(st, G.OIL.burnDread);
     }
     if (G.lampR(st) !== L0) G.updateAwake(st);
     // ---- dread
@@ -372,7 +391,7 @@
     const was = e.dead;
     kill0(st, e, src);
     if (was || !e.dead || st.mode !== 'story') return;
-    if (e.kind === 'obj' && (e.type === 'brazier' || e.type === 'barrel') && st.lamp && zoneOf(st)) { const n = e.type === 'brazier' ? 20 : 8; G.addOil(st, n); G.emit('text', { x: e.x, y: e.y, t: `+${n} 燈油`, c: '#ffc060' }); }
+    if (e.kind === 'obj' && (e.type === 'brazier' || e.type === 'barrel') && st.lamp && zoneOf(st)) { const n = e.type === 'brazier' ? G.OIL.brazier : G.OIL.barrel; G.addOil(st, n); G.emit('text', { x: e.x, y: e.y, t: `+${n} 燈油`, c: '#ffc060' }); }
     if (e.kind === 'obj' && e.type === 'wardstone') {
       const left = st.ents.filter((o) => o.type === 'wardstone' && !o.dead).length;
       G.log(st, left ? `錨石碎了。還剩 ${left} 塊。` : '最後一塊錨石碎了。守護者身上的鎖鏈斷開——它現在殺得死了。', left ? 'event' : 'good');
@@ -619,7 +638,7 @@
     const s = S(st), z = G.ZONES[s.zone], zs = G.zs(st);
     const guard = (c, g) => { if (g) G.storySquad(st, c[0], c[1], g, { minD: 2 }).forEach((e) => { e.awake = false; }); };
     if (p.t === 'oil') {
-      for (let i = 0; i < p.n; i++) { const c = spotFor('loose'); if (c) st.ground.push({ x: c[0], y: c[1], item: G.mkOil(st, p.amt || 50) }); }
+      for (let i = 0; i < p.n; i++) { const c = spotFor('loose'); if (c) st.ground.push({ x: c[0], y: c[1], item: G.mkOil(st, p.amt || G.OIL.pickup) }); }
       return;
     }
     if (p.t === 'anchor') {
@@ -735,7 +754,7 @@
     const r = chest0(st, o);
     if (st.mode === 'story' && st.lamp) {
       if (o.sup) { G.dropItem(st, o.x, o.y, { kind: 'sup', sup: o.sup, name: G.SUPS[o.sup].name, rarity: 2 }); if (o.supKey) G.zs(st)[o.supKey] = 1; }
-      else if (G.chance(st, 0.35)) G.dropItem(st, o.x, o.y, G.mkOil(st, 40));
+      else if (G.chance(st, G.OIL.chestChance)) G.dropItem(st, o.x, o.y, G.mkOil(st, G.OIL.chestOil));
       else if (G.chance(st, 0.06)) G.dropItem(st, o.x, o.y, { kind: 'sup', sup: 'incense', name: G.SUPS.incense.name, rarity: 2 });
     }
     return r;
