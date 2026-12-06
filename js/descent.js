@@ -168,6 +168,30 @@
     if (st.collapse) n *= 0.6;
     return Math.round(n);
   };
+  // fires you lit stay lit when the abyss reshapes: you always know where they are
+  G.revealFires = function (st) {
+    const m = st.map;
+    for (const o of st.ents) {
+      if (o.type !== 'beacon' || !o.lit) continue;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = o.x + dx, y = o.y + dy; if (x >= 0 && y >= 0 && x < m.w && y < m.h) m.seen[y * m.w + x] = 1; }
+    }
+  };
+  // the rope from camp ends at the anchor fire, not at the zone entrance
+  G.arriveAtAnchor = function (st) {
+    const z = zoneOf(st), s = S(st);
+    if (!z || !(s.anchors && s.anchors[z.id])) return false;
+    const o = st.ents.find((e) => e.type === 'beacon' && e.anchor && e.lit && !e.dead);
+    if (!o) return false;
+    const P = G.P(st);
+    const c = G.storyNear(st, o.x, o.y, 1, 1)[0];
+    if (!c) return false;
+    P.x = c[0]; P.y = c[1];
+    // whatever was sleeping inside the ring of firelight has moved off into the dark
+    for (const e of st.ents) if (e.kind === 'enemy' && !e.dead && !e.qflag && !e.storyId && !e.warded && !(G.edef(e) || {}).boss && G.cheb(e.x, e.y, o.x, o.y) <= 4) e.dead = true;
+    G.cleanup(st);
+    G.updateAwake(st);
+    return true;
+  };
   G.descentEnter = function (st) {
     st.carry = null; st.collapse = null;
     st.huntT = st.turn + Math.round(G.huntInterval(st) * 1.3);

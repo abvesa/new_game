@@ -61,7 +61,7 @@
     const act = G.campAct(st);
     if (!G.hubKnown(st, act)) { UI.toast('這一幕還沒有可以回去的地方。', 'bad'); return; }
     if (UI.inCombat()) { UI.toast('附近有敵人，燭火點不起來。', 'bad'); return; }
-    UI.openModal(`<div class="scene note"><div class="nt-k">歸途燭</div><h2>回到${esc(G.HUBS[G.hubFor(st, act)].name)}？</h2><div class="sc-text">${paras(`這是你身上僅有的 ${st.sup.candle} 根歸途燭之一。點燃它，燭光會帶你走回營地。\n\n${st.carry ? `你抱著的${st.carry.name}帶不走——下次回來時，它會回到原來被找到的地方。` : ''}再下來的時候，你只能從這一幕的第一個區域、或點燃過歸火台的區域開始——這裡的怪物都會回來。`)}</div><div class="btns"><button data-act="go" class="primary">點燃</button><button data-act="close">算了</button></div></div>`, (a) => {
+    UI.openModal(`<div class="scene note"><div class="nt-k">歸途燭</div><h2>回到${esc(G.HUBS[G.hubFor(st, act)].name)}？</h2><div class="sc-text">${paras(`這是你身上僅有的 ${st.sup.candle} 根歸途燭之一。點燃它，燭光會帶你走回營地。\n\n${st.carry ? `你抱著的${st.carry.name}帶不走——下次回來時，它會回到原來被找到的地方。` : ''}再下來的時候，你只能從這一幕的第一個區域、或點燃過的歸火台旁開始——地形會重新塑形，這裡的怪物都會回來。`)}</div><div class="btns"><button data-act="go" class="primary">點燃</button><button data-act="close">算了</button></div></div>`, (a) => {
       if (a !== 'go') return;
       st.sup.candle--;
       G.jot(st, '點燃了一根歸途燭。');
@@ -98,7 +98,7 @@
     const st = UI.st;
     if (o.lit) { UI.toast('火光很穩。這裡是安全的。', 'mini'); return; }
     const can = st.lamp && st.lamp.oil >= 25;
-    UI.openModal(`<div class="scene note"><div class="nt-k">${o.anchor ? '歸火台（繩索錨點）' : o.seal ? '封印的火台' : '火台'}</div><h2>${o.anchor ? '在這裡留下一條回來的路？' : '點燃它？'}</h2><div class="sc-text">${paras(`點燃需要 25 燈油（你有 ${st.lamp ? st.lamp.oil : 0}）。\n\n點燃之後，周圍 3 格會成為庇護所：不耗燈油、恐懼下降、幻影與凝視者無法靠近。${o.anchor ? '\n\n你也會在這裡綁好繩索：之後從營地出發，可以直接下到這個區域的入口。' : ''}${o.seal ? '\n\n這也是解開這個區域封印的一部分。' : ''}`)}</div><div class="btns"><button data-act="lit" class="primary" ${can ? '' : 'disabled'}>點燃（-25 燈油）</button><button data-act="close">離開</button></div></div>`, (a) => {
+    UI.openModal(`<div class="scene note"><div class="nt-k">${o.anchor ? '歸火台（繩索錨點）' : o.seal ? '封印的火台' : '火台'}</div><h2>${o.anchor ? '在這裡留下一條回來的路？' : '點燃它？'}</h2><div class="sc-text">${paras(`點燃需要 25 燈油（你有 ${st.lamp ? st.lamp.oil : 0}）。\n\n點燃之後，周圍 3 格會成為庇護所：不耗燈油、恐懼下降、幻影與凝視者無法靠近。${o.anchor ? '\n\n你也會在這裡綁好繩索：之後從營地出發，可以直接下到這座歸火台旁。深淵每次都會重新塑形，但點燃的火會一直亮著，也會標在你的地圖上。' : ''}${o.seal ? '\n\n這也是解開這個區域封印的一部分。' : ''}`)}</div><div class="btns"><button data-act="lit" class="primary" ${can ? '' : 'disabled'}>點燃（-25 燈油）</button><button data-act="close">離開</button></div></div>`, (a) => {
       if (a !== 'lit') return;
       const msg = G.lightBeacon(st, o);
       G.A.play('discover');
@@ -140,13 +140,13 @@
     if (!st || st.mode !== 'story') return;
     const s = st.story, act = s.hubAct || G.campAct(st), A = G.ACTS[act - 1];
     const list = G.descentTargets(st, act);
-    let h = `<h2>下行之路</h2><p class="sub">${esc(A.sub)}・${esc(A.name)}。繩索只通到這一幕的第一個區域，以及你點燃過歸火台的區域。下去之後，回來就不容易了——準備好燈油、血瓶與勇氣。</p><div class="travel"><div class="tv-act">`;
+    let h = `<h2>下行之路</h2><p class="sub">${esc(A.sub)}・${esc(A.name)}。繩索只通到這一幕的第一個區域，以及你點燃過歸火台的區域——有歸火台的話，你會直接落在它的火光旁。下去之後，回來就不容易了——準備好燈油、血瓶與勇氣。</p><div class="travel"><div class="tv-act">`;
     for (const t of list) {
       const z = G.ZONES[t.id], done = G.zoneDone(st, t.id);
       h += `<button class="tv-z ${done ? 'done' : ''} ${z.boss ? 'boss' : ''}" data-act="zone" data-z="${t.id}" ${t.ok ? '' : 'disabled'}>${z.boss ? '☠ ' : ''}${esc(z.name)}${z.dark ? ' <i class="tv-dark">黑暗</i>' : ''}<small>${t.ok ? (done ? '已解開封印' : '可以前往') : esc(t.why)}</small></button>`;
     }
     h += '</div></div><div class="btns"><button data-act="close" class="primary">留在營地</button></div>';
-    UI.openModal(h, (a, el) => { if (a === 'zone') UI.campGo(() => G.campEnterZone(st, el.dataset.z)); }, { wide: true });
+    UI.openModal(h, (a, el) => { if (a === 'zone') UI.campGo(() => G.campEnterZone(st, el.dataset.z, { atAnchor: true })); }, { wide: true });
   };
   UI.openZoneExit = function () {
     const st = UI.st, s = st.story, z = G.ZONES[s.zone];

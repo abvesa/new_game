@@ -450,8 +450,11 @@
       const c = sp && G.storyNear(st, sp[0], sp[1], 1, 1)[0];
       if (c) { P.x = c[0]; P.y = c[1]; G.updateAwake(st); }
     }
+    const anchored = !(opts && opts.atExit) && opts && opts.atAnchor && G.arriveAtAnchor && G.arriveAtAnchor(st);
+    if (G.revealFires) G.revealFires(st);
     G.campRefreshObjective(st);
     G.log(st, `${G.ACTS[z.act - 1].sub}・${z.name}`, 'depth');
+    if (anchored) G.log(st, '你順著繩索滑下來，落在歸火台的火光裡。深淵又變了形狀——但你點燃的火都還亮著（已標在地圖上）。', 'good');
   };
   G.campEnterHub = function (st, act) {
     const s = st.story;
